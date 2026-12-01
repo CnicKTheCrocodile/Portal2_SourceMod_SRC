@@ -71,7 +71,7 @@ public:
 
 	static IMesh *CreateMeshForPortals( IMatRenderContext *pRenderContext, int nPortalCount, CPortalRenderable **ppPortals, CUtlVector< ClampedPortalMeshRenderInfo_t > &clampedPortalMeshRenderInfos );
 
-	virtual int	DrawModel( int flags, const RenderableInstance_t &instance ) { return 0; }	// Prevent the model from rendering as a normal model
+	virtual int	DrawModel( int flags, const RenderableInstance_t &instance );
 	virtual IClientModelRenderable*	GetClientModelRenderable() { return NULL; }
 
 	bool ComputeClipSpacePortalCorners( Vector4D *pClipSpacePortalCornersOut, const VMatrix &matViewProj ) const;

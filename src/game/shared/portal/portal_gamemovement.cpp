@@ -3685,7 +3685,6 @@ void CPortalGameMovement::WaterMove()
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-ConVar p2src_debug_walkmove( "p2src_debug_walkmove", "0", FCVAR_REPLICATED, "portal2_src : affiche le detail du deplacement au sol" );
 
 void CPortalGameMovement::WalkMove()
 {
@@ -3777,22 +3776,6 @@ void CPortalGameMovement::WalkMove()
 	// Set pmove velocity
 	Vector vDbgVelBefore = mv->m_vecVelocity;
 	Accelerate ( wishdir, wishspeed, sv_accelerate.GetFloat() );
-
-	// portal2_src: temporary ground movement diagnostic (p2src_debug_walkmove 1)
-	if ( p2src_debug_walkmove.GetBool() && ( fmove != 0.0f || smove != 0.0f ) )
-	{
-		Msg( "[%s] WalkMove fmove=%.1f smove=%.1f wishspeed=%.1f maxspeed=%.1f accel=%.2f friction=%.2f surfFric=%.2f frametime=%.4f dead=%d waterjump=%.2f grav=(%.2f %.2f %.2f) velAvant=(%.1f %.1f %.1f) velApres=(%.1f %.1f %.1f)\n",
-#ifdef CLIENT_DLL
-			"CLIENT",
-#else
-			"SERVER",
-#endif
-			fmove, smove, wishspeed, mv->m_flMaxSpeed, sv_accelerate.GetFloat(), sv_friction.GetFloat(), player->m_surfaceFriction,
-			gpGlobals->frametime, (int)player->pl.deadflag, player->m_flWaterJumpTime,
-			m_vGravityDirection.x, m_vGravityDirection.y, m_vGravityDirection.z,
-			vDbgVelBefore.x, vDbgVelBefore.y, vDbgVelBefore.z,
-			mv->m_vecVelocity.x, mv->m_vecVelocity.y, mv->m_vecVelocity.z );
-	}
 
 	// Add in any base velocity to the current velocity.
 	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );

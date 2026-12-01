@@ -122,12 +122,23 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 #define IS_FLAG2_SET( _flag )	CShader_IsFlag2Set( params, _flag )
 #define IS_FLAG2_DEFINED( _flag ) ((params[FLAGS_DEFINED2]->GetIntValue() & (_flag) ) != 0)
 
+// portal2_src: the engine refuses a game shader DLL that redefines a base shader
+// ("trying to override a base shader"), so game_shader_dx9 shaders get a prefix.
+// In a .vmt use the prefixed name, e.g. "SDK_Portal" instead of "Portal".
+#ifndef SHADER_NAME_PREFIX
+#if defined( GAME_SHADER_DLL )
+#define SHADER_NAME_PREFIX "SDK_"
+#else
+#define SHADER_NAME_PREFIX ""
+#endif
+#endif
+
 #define __BEGIN_SHADER_INTERNAL(_baseclass, name, help, flags) \
 	namespace name \
 	{\
 		typedef _baseclass CBaseClass;\
 		static const char *s_HelpString = help; \
-		static const char *s_Name = #name; \
+		static const char *s_Name = SHADER_NAME_PREFIX #name; \
 		static int s_nFlags = flags; \
 		class CShaderParam;\
 		static CUtlVector<CShaderParam *> s_ShaderParams;\
@@ -241,7 +252,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 	BEGIN_SHADER( _shadername, "" )	\
 	BEGIN_SHADER_PARAMS	\
 	END_SHADER_PARAMS \
-	SHADER_FALLBACK { return #_fallbackshadername; }	\
+	SHADER_FALLBACK { return SHADER_NAME_PREFIX #_fallbackshadername; }	\
 	SHADER_INIT {} \
 	SHADER_DRAW {} \
 	END_SHADER
@@ -273,7 +284,7 @@ inline bool CShader_IsFlag2Set( IMaterialVar **params, MaterialVarFlags2_t _flag
 	{\
 		namespace _name\
 		{\
-			static const char *s_Name = #_name; \
+			static const char *s_Name = SHADER_NAME_PREFIX #_name; \
 			static const char *s_HelpString = _help;\
 			static int s_nFlags = _flags;\
 			class CShader : public _base::CShader\

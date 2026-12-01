@@ -60,6 +60,12 @@ CPortalRenderable_FlatBasic::CPortalRenderable_FlatBasic( void )
 		Vector( 0.0f, 0.0f, 0.0f );
 }
 
+int CPortalRenderable_FlatBasic::DrawModel(int flags, const RenderableInstance_t& instance)
+{
+	return 0;
+	// return C_BaseAnimating::DrawModel(flags, instance); // Displaying portal models like those in Portal 1
+}
+
 void CPortalRenderable_FlatBasic::PortalMoved( void )
 {
 	m_InternallyMaintainedData.m_ptForwardOrigin = m_ptOrigin + m_vForward;
@@ -1223,7 +1229,7 @@ void CPortalRenderable_FlatBasic::DrawSimplePortalMesh( IMatRenderContext *pRend
 
 	// Disable offset modifier, put it in shader code in portal and portal_refract shaders instead
 	// FIXME: Remove this from the code
-	fForwardOffsetModifier = 0;
+	//fForwardOffsetModifier = 0;
 
 	Vector ptCenter = m_ptOrigin + (m_vForward * fForwardOffsetModifier);
 
