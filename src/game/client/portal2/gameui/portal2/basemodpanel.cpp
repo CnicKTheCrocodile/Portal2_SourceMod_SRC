@@ -132,6 +132,7 @@
 #include "tier0/memdbgon.h"
 
 static LoggingFileHandle_t s_WorkshopLogHandle;
+static bool s_bWorkshopLogOpen = false; // portal2_src: workshop_log.txt not created with "noworkshop" "1"
 
 using namespace BaseModUI;
 using namespace vgui;
@@ -519,9 +520,10 @@ CBaseModPanel::~CBaseModPanel()
 	}
 
 	// Stop logging
-	if ( filelogginglistener != NULL )
+	if ( filelogginglistener != NULL && s_bWorkshopLogOpen )
 	{
 		filelogginglistener->EndLoggingToFile( s_WorkshopLogHandle );
+		s_bWorkshopLogOpen = false;
 	}
 }
 
@@ -2841,9 +2843,11 @@ void CBaseModPanel::ApplySchemeSettings(IScheme *pScheme)
 	if ( m_bSetup == false )
 	{
 		// Setup file logging for Workshop activity
-		if ( filelogginglistener != NULL )
+		// portal2_src: no workshop_log.txt when the Workshop is disabled ("noworkshop" "1" in gameinfo.txt)
+		if ( filelogginglistener != NULL && !UGC_IsWorkshopDownloadDisabled() )
 		{
 			s_WorkshopLogHandle = filelogginglistener->BeginLoggingToFile( "workshop_log.txt", "w" );
+			s_bWorkshopLogOpen = true;
 			filelogginglistener->AssignLogChannel( LOG_WORKSHOP, s_WorkshopLogHandle );
 
 			CRTime cTime;
