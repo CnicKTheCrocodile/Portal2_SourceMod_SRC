@@ -1,0 +1,16 @@
+//-----------------------------------------------------------------------------
+//	PUZZLEMAKER_LIB.VPC
+//
+//	Project Script - Static Library (lib/common/puzzlemaker_lib.lib)
+//-----------------------------------------------------------------------------
+
+$Macro SRCDIR		".."
+$Macro OUTLIBNAME	"puzzlemaker_lib"
+$Macro OUTLIBDIR	"$SRCDIR\lib\common"
+
+$Include "$SRCDIR\vpc_scripts\source_lib_base.vpc"
+$Include "puzzlemaker_base.vpc"
+
+$Project "puzzlemaker_lib"
+{
+}

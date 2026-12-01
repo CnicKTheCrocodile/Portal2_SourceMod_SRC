@@ -1,0 +1,21 @@
+//-----------------------------------------------------------------------------
+//	SOURCE_EXE_CON_WIN32_BASE.VPC
+//
+//	Base Settings for all Source(TM) Projects
+//-----------------------------------------------------------------------------
+
+$IgnoreRedundancyWarning	"ON"
+$MacroRequired				"SRCDIR"
+$MacroRequired				"OUTBINDIR"
+
+$Include "$SRCDIR\vpc_scripts\source_exe_win_win32_base.vpc"
+
+$Configuration
+{
+	$Linker
+	{
+		// portal2_src lite (VS2022): old third-party .libs without a SAFESEH table (nvtc, S3TC...)
+		$ImageHasSafeExceptionHandlers		"No" [$WIN32]
+		$SubSystem		"Console (/SUBSYSTEM:CONSOLE)"
+	}
+}

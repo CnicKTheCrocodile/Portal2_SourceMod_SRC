@@ -1,0 +1,43 @@
+//-----------------------------------------------------------------------------
+//	RESPONSERULES_RUNTIME.VPC
+//
+//	portal2_src lite (VS2022): rewrite of the response rules library
+//	(the original only exists as a VS2010 binary, without sources).
+//-----------------------------------------------------------------------------
+
+$Macro SRCDIR		"..\.."
+$Macro OUTLIBNAME	"responserules_runtime"
+
+$Include "$SRCDIR\vpc_scripts\source_lib_base.vpc"
+
+$Configuration
+{
+	$Compiler
+	{
+		$AdditionalIncludeDirectories		"$BASE;$SRCDIR\public\responserules;$SRCDIR\common\responserules;$SRCDIR\public\tier1"
+		$PreprocessorDefinitions			"$BASE;RR_RUNTIME"
+	}
+}
+
+$Project "responserules_runtime"
+{
+	$Folder	"Source Files"
+	{
+		$File	"criteriaset.cpp"
+		$File	"response_system.cpp"
+		$File	"response_types.cpp"
+		$File	"rr_convars.cpp"
+		$File	"rr_response.cpp"
+		$File	"rr_speechconcept.cpp"
+	}
+
+	$Folder	"Header Files"
+	{
+		$File	"rrbase.h"
+		$File	"$SRCDIR\common\responserules\response_system.h"
+		$File	"$SRCDIR\common\responserules\response_types_internal.h"
+		$File	"$SRCDIR\public\responserules\response_types.h"
+		$File	"$SRCDIR\public\responserules\response_host_interface.h"
+		$File	"$SRCDIR\public\responserules\rr_speechconcept.h"
+	}
+}

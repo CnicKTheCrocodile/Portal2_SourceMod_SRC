@@ -1,0 +1,209 @@
+//-----------------------------------------------------------------------------
+//	PUZZLEMAKER_BASE.VPC
+//
+//	Shared Source/Header/Configuration script for PuzzleMaker projects
+//-----------------------------------------------------------------------------
+
+$Configuration
+{
+	$Compiler
+	{
+		$AdditionalIncludeDirectories		"$BASE;.\;$SRCDIR\thirdparty\jpeglib;$SRCDIR\game\shared"
+		$PreprocessorDefinitions			"$BASE;PORTAL2_PUZZLEMAKER"
+		$DisableSpecificWarnings			"$BASE;4100;4127;4512"
+		$Create/UsePrecompiledHeader		"Use Precompiled Header (/Yu)" [$WIN32]
+		$Create/UsePCHThroughFile			"puzzlemaker_pch.h" [$WIN32]
+		$PrecompiledHeaderFile				"$(IntDir)/puzzlemaker.pch" [$WIN32]
+	}
+}
+
+$Project
+{
+	$Folder	"Source Files"
+	{
+		$File	"stdafx.cpp"
+		{
+			$Configuration
+			{
+				$Compiler
+				{
+					$Create/UsePrecompiledHeader		"Create Precompiled Header (/Yc)" [$WIN32]
+				}
+			}
+		}
+
+		$File	"actionfactory.cpp"
+		$File	"actions.cpp"
+		$File	"antline_texture_manager.cpp"
+		$File	"baserenderable.cpp"
+		$File	"brushcreation.cpp"
+		$File	"carat.cpp"
+		$File	"datamodel.cpp"
+		$File	"exportplane.cpp"
+		$File	"exportsolid.cpp"
+		$File	"intvector.cpp"
+		$File	"itemvmfexport.cpp"
+		$File	"keybindings.cpp"
+		$File	"keyvalues_qt.cpp"
+		$File	"mainwindow.cpp"
+		$File	"puzzlemaker_internal.cpp"
+		$File	"puzzlemaker_jpeg.cpp"
+		$File	"reader3ds.cpp"
+		$File	"render_batch.cpp"
+		$File	"render_utils.cpp"
+		$File	"save_versioning.cpp"
+		$File	"utils.cpp"
+		$File	"vbsp_test.cpp"
+		$File	"viewport.cpp"
+
+		$Folder	"Items"
+		{
+			$File	"editoritembase.cpp"
+			$File	"editoritemconnection.cpp"
+			$File	"editoritemconnectionantline.cpp"
+			$File	"editoritemfactory.cpp"
+			$File	"itemangledpanel.cpp"
+			$File	"itembarrieranchor.cpp"
+			$File	"itembarrierextent.cpp"
+			$File	"itembarrierhazard.cpp"
+			$File	"itembarrierhazardextent.cpp"
+			$File	"itembasedropper.cpp"
+			$File	"itembuttonfloor.cpp"
+			$File	"itemcatapult.cpp"
+			$File	"itemcatapulttarget.cpp"
+			$File	"itemcube.cpp"
+			$File	"itemcubedropper.cpp"
+			$File	"itemexitdoor.cpp"
+			$File	"itemgoo.cpp"
+			$File	"itemlaseremitter.cpp"
+			$File	"itemlightbridge.cpp"
+			$File	"itemlightstrip.cpp"
+			$File	"itempaintdropper.cpp"
+			$File	"itempaintsplat.cpp"
+			$File	"itempanelflip.cpp"
+			$File	"itempedestalbutton.cpp"
+			$File	"itempistonplatform.cpp"
+			$File	"itempistonplatformextent.cpp"
+			$File	"itemrailplatform.cpp"
+			$File	"itemrailplatformextent.cpp"
+			$File	"itemstairs.cpp"
+			$File	"itemtbeam.cpp"
+			$File	"itemturret.cpp"
+		}
+
+		$Folder	"UI"
+		{
+			$File	"editoruibordercontrols.cpp"
+			$File	"editoruibudgetbar.cpp"
+			$File	"editoruicallbacks.cpp"
+			$File	"editoruicheckbox.cpp"
+			$File	"editoruiconnectionview.cpp"
+			$File	"editoruidraggablebutton.cpp"
+			$File	"editoruilabel.cpp"
+			$File	"editoruimainmenu.cpp"
+			$File	"editoruimanager.cpp"
+			$File	"editoruimenu.cpp"
+			$File	"editoruipalette.cpp"
+			$File	"editoruipanel.cpp"
+			$File	"editoruipushbutton.cpp"
+			$File	"editoruisubmenu.cpp"
+			$File	"editoruisubmenuitem.cpp"
+			$File	"editoruitimeritem.cpp"
+			$File	"editoruitoolbar.cpp"
+		}
+	}
+
+	$Folder	"Header Files"
+	{
+		$File	"actionfactory.h"
+		$File	"actions.h"
+		$File	"animation.h"
+		$File	"antline_texture_manager.h"
+		$File	"baserenderable.h"
+		$File	"brushcreation.h"
+		$File	"carat.h"
+		$File	"datamodel.h"
+		$File	"exportplane.h"
+		$File	"exportsolid.h"
+		$File	"intvector.h"
+		$File	"itemvmfexport.h"
+		$File	"keybindings.h"
+		$File	"keyvalues_qt.h"
+		$File	"mainwindow.h"
+		$File	"puzzlemaker_internal.h"
+		$File	"puzzlemaker_pch.h"
+		$File	"reader3ds.h"
+		$File	"render_batch.h"
+		$File	"render_utils.h"
+		$File	"save_versioning.h"
+		$File	"utils.h"
+		$File	"vbsp_test.h"
+		$File	"viewcolors.h"
+		$File	"viewport.h"
+		$File	"viewportstate.h"
+
+		$Folder	"Items"
+		{
+			$File	"editoritembase.h"
+			$File	"editoritemconnection.h"
+			$File	"editoritemconnectionantline.h"
+			$File	"editoritemdeclarations.h"
+			$File	"editoritemfactory.h"
+			$File	"itemangledpanel.h"
+			$File	"itembarrieranchor.h"
+			$File	"itembarrierextent.h"
+			$File	"itembarrierhazard.h"
+			$File	"itembarrierhazardextent.h"
+			$File	"itembasedropper.h"
+			$File	"itembuttonfloor.h"
+			$File	"itemcatapult.h"
+			$File	"itemcatapulttarget.h"
+			$File	"itemcube.h"
+			$File	"itemcubedropper.h"
+			$File	"itemexitdoor.h"
+			$File	"itemgoo.h"
+			$File	"itemlaseremitter.h"
+			$File	"itemlightbridge.h"
+			$File	"itemlightstrip.h"
+			$File	"itempaintdropper.h"
+			$File	"itempaintsplat.h"
+			$File	"itempanelflip.h"
+			$File	"itempedestalbutton.h"
+			$File	"itempistonplatform.h"
+			$File	"itempistonplatformextent.h"
+			$File	"itemrailplatform.h"
+			$File	"itemrailplatformextent.h"
+			$File	"itemstairs.h"
+			$File	"itemtbeam.h"
+			$File	"itemturret.h"
+		}
+
+		$Folder	"UI"
+		{
+			$File	"editoruibordercontrols.h"
+			$File	"editoruibudgetbar.h"
+			$File	"editoruicallbacks.h"
+			$File	"editoruicheckbox.h"
+			$File	"editoruiconnectionview.h"
+			$File	"editoruideclarations.h"
+			$File	"editoruidraggablebutton.h"
+			$File	"editoruilabel.h"
+			$File	"editoruimainmenu.h"
+			$File	"editoruimanager.h"
+			$File	"editoruimenu.h"
+			$File	"editoruipalette.h"
+			$File	"editoruipanel.h"
+			$File	"editoruipushbutton.h"
+			$File	"editoruisubmenu.h"
+			$File	"editoruisubmenuitem.h"
+			$File	"editoruitextrendering.h"
+			$File	"editoruitimeritem.h"
+			$File	"editoruitoolbar.h"
+		}
+	}
+
+	$Folder	"Public Header Files"
+	{
+		$File	"$SRCDIR\public\puzzlemaker\puzzlemaker.h"
+	}
+}

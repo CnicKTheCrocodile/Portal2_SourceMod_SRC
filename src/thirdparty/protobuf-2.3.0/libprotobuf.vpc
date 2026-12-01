@@ -1,0 +1,59 @@
+//-----------------------------------------------------------------------------
+//	LIBPROTOBUF.VPC  (added to rebuild protobuf 2.3.0 with VS2022)
+//-----------------------------------------------------------------------------
+
+$Macro SRCDIR		"..\.."
+$Macro OUTLIBNAME	"libprotobuf"
+
+$Include "$SRCDIR\vpc_scripts\source_lib_base.vpc"
+
+$Configuration
+{
+	$Compiler
+	{
+		$AdditionalIncludeDirectories		"$BASE;src;vsprojects"
+		$PreprocessorDefinitions			"$BASE;_SCL_SECURE_NO_WARNINGS;_CRT_SECURE_NO_WARNINGS"
+		$DisableSpecificWarnings			"$BASE;4244;4267;4018;4355;4800;4996;4146;4305;4127;4100;4512;4701;4702"
+		$WarningLevel						"Level 1 (/W1)"
+		$EnableC++Exceptions				"Yes (/EHsc)"
+	}
+}
+
+$Project "libprotobuf"
+{
+	$Folder	"Source Files"
+	{
+		$File	"src\google\protobuf\io\coded_stream.cc"
+		$File	"src\google\protobuf\stubs\common.cc"
+		$File	"src\google\protobuf\descriptor.cc"
+		$File	"src\google\protobuf\descriptor.pb.cc"
+		$File	"src\google\protobuf\descriptor_database.cc"
+		$File	"src\google\protobuf\dynamic_message.cc"
+		$File	"src\google\protobuf\extension_set.cc"
+		$File	"src\google\protobuf\extension_set_heavy.cc"
+		$File	"src\google\protobuf\generated_message_reflection.cc"
+		$File	"src\google\protobuf\generated_message_util.cc"
+		$File	"src\google\protobuf\io\gzip_stream.cc"
+		$File	"src\google\protobuf\stubs\hash.cc"
+		$File	"src\google\protobuf\compiler\importer.cc"
+		$File	"src\google\protobuf\message.cc"
+		$File	"src\google\protobuf\message_lite.cc"
+		$File	"src\google\protobuf\stubs\once.cc"
+		$File	"src\google\protobuf\compiler\parser.cc"
+		$File	"src\google\protobuf\io\printer.cc"
+		$File	"src\google\protobuf\reflection_ops.cc"
+		$File	"src\google\protobuf\repeated_field.cc"
+		$File	"src\google\protobuf\service.cc"
+		$File	"src\google\protobuf\stubs\structurally_valid.cc"
+		$File	"src\google\protobuf\stubs\strutil.cc"
+		$File	"src\google\protobuf\stubs\substitute.cc"
+		$File	"src\google\protobuf\text_format.cc"
+		$File	"src\google\protobuf\io\tokenizer.cc"
+		$File	"src\google\protobuf\unknown_field_set.cc"
+		$File	"src\google\protobuf\wire_format.cc"
+		$File	"src\google\protobuf\wire_format_lite.cc"
+		$File	"src\google\protobuf\io\zero_copy_stream.cc"
+		$File	"src\google\protobuf\io\zero_copy_stream_impl.cc"
+		$File	"src\google\protobuf\io\zero_copy_stream_impl_lite.cc"
+	}
+}

@@ -1,0 +1,192 @@
+//-----------------------------------------------------------------------------
+//	PROJECTS.VGC  (portal2_src lite, VS2022)
+//-----------------------------------------------------------------------------
+
+// --- Game DLLs ---
+$Project "client"
+{
+	"game\client\client_portal2.vpc"	[$WIN32 && $PORTAL2]
+}
+
+$Project "server"
+{
+	"game\server\server_portal2.vpc"	[$WIN32 && $PORTAL2]
+}
+
+$Project "matchmaking"
+{
+	"matchmaking\matchmaking_portal2.vpc"	[$WIN32 && $PORTAL2]
+}
+
+// --- Libraries rebuilt from source ---
+$Project "tier1"
+{
+	"tier1\tier1.vpc"	[$WIN32]
+}
+
+$Project "tier2"
+{
+	"tier2\tier2.vpc"	[$WIN32]
+}
+
+$Project "tier3"
+{
+	"tier3\tier3.vpc"	[$WIN32]
+}
+
+$Project "mathlib"
+{
+	"mathlib\mathlib.vpc"	[$WIN32]
+}
+
+$Project "bitmap"
+{
+	"bitmap\bitmap.vpc"	[$WIN32]
+}
+
+$Project "vtf"
+{
+	"vtf\vtf.vpc"	[$WIN32]
+}
+
+$Project "raytrace"
+{
+	"raytrace\raytrace.vpc"	[$WIN32]
+}
+
+$Project "bonesetup"
+{
+	"bonesetup\bonesetup.vpc"	[$WIN32]
+}
+
+$Project "choreoobjects"
+{
+	"choreoobjects\choreoobjects.vpc"	[$WIN32]
+}
+
+$Project "dmxloader"
+{
+	"dmxloader\dmxloader.vpc"	[$WIN32]
+}
+
+$Project "meshutils"
+{
+	"meshutils\meshutils.vpc"	[$WIN32]
+}
+
+$Project "particles"
+{
+	"particles\particles.vpc"	[$WIN32]
+}
+
+$Project "videocfg"
+{
+	"videocfg\videocfg.vpc"	[$WIN32]
+}
+
+$Project "vpklib"
+{
+	"vpklib\vpklib.vpc"	[$WIN32]
+}
+
+$Project "vgui_controls"
+{
+	"vgui2\vgui_controls\vgui_controls.vpc"	[$WIN32]
+}
+
+$Project "matsys_controls"
+{
+	"vgui2\matsys_controls\matsys_controls.vpc"	[$WIN32]
+}
+
+$Project "blobulator"
+{
+	"blobulator\blobulator.vpc"	[$WIN32]
+}
+
+$Project "gcsdk"
+{
+	"gcsdk\gcsdk_game.vpc"	[$WIN32]
+}
+
+$Project "matchmakingbase"
+{
+	"matchmaking\matchmaking_base.vpc"	[$WIN32]
+}
+
+$Project "puzzlemaker_lib"
+{
+	"puzzlemaker\puzzlemaker_lib.vpc"	[$WIN32]
+}
+
+$Project "jpeglib"
+{
+	"utils\jpeglib\jpeglib.vpc"	[$WIN32]
+}
+
+$Project "libprotobuf"
+{
+	"thirdparty\protobuf-2.3.0\libprotobuf.vpc"	[$WIN32]
+}
+
+$Project "responserules_runtime"
+{
+	"responserules\runtime\responserules_runtime.vpc"	[$WIN32]
+}
+
+// --- Shaders, VScript and tools ("everything" group) ---
+$Project "shaderlib"
+{
+	"materialsystem\shaderlib\shaderlib.vpc"	[$WIN32]
+}
+
+$Project "stdshader_dx9"
+{
+	"materialsystem\stdshaders\stdshader_dx9.vpc"	[$WIN32]
+}
+
+$Project "vscript"
+{
+	"vscript\vscript.vpc"	[$WIN32]
+}
+
+$Project "fgdlib"
+{
+	"fgdlib\fgdlib.vpc"	[$WIN32]
+}
+
+$Project "vmpi"
+{
+	"utils\vmpi\vmpi.vpc"	[$WIN32]
+}
+
+$Project "vbsp"
+{
+	"utils\vbsp\vbsp.vpc"	[$WIN32]
+}
+
+$Project "vrad_dll"
+{
+	"utils\vrad\vrad_dll.vpc"	[$WIN32]
+}
+
+$Project "vrad_launcher"
+{
+	"utils\vrad_launcher\vrad_launcher.vpc"	[$WIN32]
+}
+
+$Project "vvis_dll"
+{
+	"utils\vvis\vvis_dll.vpc"	[$WIN32]
+}
+
+$Project "vvis_launcher"
+{
+	"utils\vvis_launcher\vvis_launcher.vpc"	[$WIN32]
+}
+
+$Project "game_shader_dx9"
+{
+	"materialsystem\stdshaders\game_shader_dx9_portal2.vpc"	[$WIN32]
+}
+

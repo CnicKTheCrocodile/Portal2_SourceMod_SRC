@@ -1,0 +1,25 @@
+"GameInfo"
+{
+	game 		"My First Portal2 Mod"
+	title 		"PORTAL 2"
+	GameData	"portal2.fgd"
+	gamelogo 	1
+
+	SupportsDX8     0
+	SupportsXbox360 1
+
+	NoWorkshop		1 
+
+	FileSystem
+	{
+		SteamAppId				620
+		ToolsAppId				211
+	
+		SearchPaths
+		{
+			Game				|gameinfo_path|.
+			Game				portal2_dlc2
+			Game				portal2
+		}
+	}
+}
