@@ -544,9 +544,45 @@ void CBaseModPanel::ReloadScheme()
 }
 
 //=============================================================================
+// portal2_src: true if gameinfo.txt contains "noworkshop" "1" (game/shared/ugc_workshop_manager.cpp)
+extern bool UGC_IsWorkshopDownloadDisabled( void );
+
+// portal2_src: after the noworkshop warning closes, rebuild the layout of the window we return to
+// (same fix Valve uses in CPuzzleMakerMenu::FixFooter), otherwise the menu is drawn half-transitioned.
+static void P2_NoWorkshop_OnClose( void )
+{
+	// The active window can still be the closing confirmation here, so target the callers by type.
+	static const WINDOW_TYPE s_Callers[] = { WT_EDITORMAINMENU, WT_MAINMENU };
+	for ( int i = 0; i < ARRAYSIZE( s_Callers ); i++ )
+	{
+		CBaseModFrame *pFrame = CBaseModPanel::GetSingleton().GetWindow( s_Callers[i] );
+		if ( pFrame && pFrame->IsVisible() )
+		{
+			pFrame->InvalidateLayout( false, true );
+		}
+	}
+}
+
 CBaseModFrame* CBaseModPanel::OpenWindow( const WINDOW_TYPE & wt, CBaseModFrame *caller, bool hidePrevious, KeyValues *pParameters )
 {
 	ResetAttractDemoTimeout();
+
+	// portal2_src: community test chambers (single player and co-op) come from the Workshop.
+	// With "noworkshop" "1" in gameinfo.txt, show a warning instead of the community dialogs.
+	if ( ( wt == WT_COMMUNITYMAP || wt == WT_QUICKPLAY ) && UGC_IsWorkshopDownloadDisabled() )
+	{
+		GenericConfirmation *pConfirmation = static_cast< GenericConfirmation * >( OpenWindow( WT_GENERICCONFIRMATION, caller, hidePrevious ) );
+		if ( pConfirmation )
+		{
+			GenericConfirmation::Data_t data;
+			data.pWindowTitle = "#PORTAL2_CommunityPuzzle_NoWorkshop";
+			data.pMessageText = "#PORTAL2_CommunityPuzzle_NoWorkshop_Messages";
+			data.bOkButtonEnabled = true;
+			data.pfnOkCallback = P2_NoWorkshop_OnClose;
+			pConfirmation->SetUsageData( data );
+		}
+		return pConfirmation;
+	}
 
 	CBaseModFrame *newNav = m_Frames[ wt ].Get();
 	bool setActiveWindow = true;
