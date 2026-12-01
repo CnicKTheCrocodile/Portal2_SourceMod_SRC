@@ -3733,3 +3733,31 @@ static CClientMaterialSystem s_ClientMaterialSystem;
 IClientMaterialSystem *g_pClientMaterialSystem = &s_ClientMaterialSystem;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CClientMaterialSystem, IClientMaterialSystem, VCLIENTMATERIALSYSTEM_INTERFACE_VERSION, s_ClientMaterialSystem );
 
+
+//-----------------------------------------------------------------------------
+// portal2_src: unlock_devcvars [hidden] removes FCVAR_DEVELOPMENTONLY
+// (and FCVAR_HIDDEN with "hidden") from every registered command/cvar (engine,
+// client, server, matchmaking...), so they show up in find/cvarlist and can be used.
+//-----------------------------------------------------------------------------
+static int UnlockDevCvars( bool bHidden )
+{
+	const int nMask = FCVAR_DEVELOPMENTONLY | ( bHidden ? FCVAR_HIDDEN : 0 );
+	int nCount = 0;
+	ICvar::Iterator iter( g_pCVar );
+	for ( iter.SetFirst(); iter.IsValid(); iter.Next() )
+	{
+		ConCommandBase *pCmd = iter.Get();
+		if ( pCmd && pCmd->IsFlagSet( nMask ) )
+		{
+			pCmd->RemoveFlags( nMask );
+			nCount++;
+		}
+	}
+	return nCount;
+}
+
+CON_COMMAND_F( unlock_devcvars, "Remove FCVAR_DEVELOPMENTONLY from all commands/cvars. Usage: unlock_devcvars [hidden]", FCVAR_CLIENTDLL )
+{
+	const bool bHidden = ( args.ArgC() > 1 ) && !V_stricmp( args[1], "hidden" );
+	Msg( "%d command(s)/cvar(s) unlocked\n", UnlockDevCvars( bHidden ) );
+}
