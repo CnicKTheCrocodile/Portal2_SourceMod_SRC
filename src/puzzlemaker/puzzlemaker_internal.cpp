@@ -814,6 +814,9 @@ void CPuzzleMaker::LevelInitPostEntity( void )
 	m_bIsInLevel = true;
 	FrameUpdate( true );
 
+	// portal2_src: precache the editor sounds again, a level load resets the sound precache list
+	PrecacheSounds();
+
 	if ( m_bShowing )
 	{
 		ConVarRef puzzlemaker_play_sounds( "puzzlemaker_play_sounds" );
@@ -1189,8 +1192,14 @@ void CPuzzleMaker::GetTextSize( unsigned long hFont, const wchar_t *pText, int &
 
 void CPuzzleMaker::PrecacheSounds( void )
 {
+	if ( m_pFrame == NULL ) // portal2_src: also called from LevelInitPostEntity
+		return;
+
 	KeyValues *pEditorSoundsKeys = new KeyValues( "game_sounds_editor.txt" );
-	bool bLoaded = pEditorSoundsKeys->LoadFromFile( g_pFullFileSystem, "scripts/game_sounds_editor.txt", "MOD" );
+	// portal2_src: "GAME" instead of "MOD". In a mod the MOD path is only game\mod_portal2, which has no
+	// scripts/game_sounds_editor.txt (it is in portal2), so no editor sound was precached and the editor
+	// was silent until a test map precached them.
+	bool bLoaded = pEditorSoundsKeys->LoadFromFile( g_pFullFileSystem, "scripts/game_sounds_editor.txt", "GAME" );
 	if ( bLoaded )
 	{
 		for ( KeyValues *pKey = pEditorSoundsKeys; pKey != NULL; pKey = pKey->GetNextKey() )
