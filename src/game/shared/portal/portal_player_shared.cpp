@@ -1602,7 +1602,7 @@ const char *CPortal_Player::GetPlayerModelName( void )
 #if defined( PORTAL2_PUZZLEMAKER )
     // Reconstruct the community map number from its component pieces
 	extern ConVar cm_current_community_map;
-    const uint64 unCommunityMapId = (uint64) atol(cm_current_community_map.GetString());
+    const uint64 unCommunityMapId = (uint64) V_atoui64( cm_current_community_map.GetString() ); // 64-bit Workshop ID (atol overflowed)
 	char szFixedMapName[MAX_PATH];
 #ifdef CLIENT_DLL
 	const char *pszMapName = engine->GetLevelNameShort();

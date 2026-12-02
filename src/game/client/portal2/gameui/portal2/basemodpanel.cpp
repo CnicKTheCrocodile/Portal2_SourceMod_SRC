@@ -5701,7 +5701,8 @@ bool CBaseModPanel::OpenMessageDialog( const char *lpszTitle, const char *lpszMe
 //-----------------------------------------------------------------------------
 PublishedFileId_t CBaseModPanel::GetCurrentCommunityMapID( void ) const 
 { 
-    const PublishedFileId_t fileID = (PublishedFileId_t) atol(cm_current_community_map.GetString() );
+    // Workshop IDs no longer fit in a 32-bit long (atol overflowed): read the full 64-bit value
+    const PublishedFileId_t fileID = (PublishedFileId_t) V_atoui64( cm_current_community_map.GetString() );
     return fileID;
 }
 

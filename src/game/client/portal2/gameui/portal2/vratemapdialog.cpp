@@ -968,7 +968,8 @@ void RateMapDialog::ThumbnailLoaded( CUtlBuffer& srcBuf, FSAsyncStatus_t err )
 	if ( err == FSASYNC_OK )
 	{
 		int nWidth, nHeight;
-		CUtlBuffer srcBuf;
+		// (a local "CUtlBuffer srcBuf;" here hid the parameter: the JPEG decoded an empty
+		// buffer, failed, and the thumbnail was requested again every frame -> endless loading)
 
 		CUtlBuffer dstBuf;
 
@@ -1369,14 +1370,18 @@ bool RateMapDialog::LoadThumbnailFromContainer( const char *pThumbnailFilename )
 //-----------------------------------------------------------------------------
 void RateMapDialog::LoadThumbnailFromContainerSuccess()
 {
-	FileAsyncRequest_t request;
-	request.pszFilename = m_ThumbnailFilename.Get();
-	request.pfnCallback = ::MapThumbnailLoaded;
-	request.pContext = NULL;
-	request.flags = FSASYNC_FLAGS_FREEDATAPTR;
-
-	// schedule the async operation
-	g_pFullFileSystem->AsyncRead( request, &m_hAsyncControl );	
+	// Read the thumbnail and hand it to the dialog directly on the main thread
+	// (same as CommunityMapDialog: the async read + callback path crashed with the Workshop)
+	m_hAsyncControl = NULL;
+	CUtlBuffer buf;
+	if ( g_pFullFileSystem->ReadFile( m_ThumbnailFilename.Get(), NULL, buf ) )
+	{
+		ThumbnailLoaded( buf, FSASYNC_OK );
+	}
+	else
+	{
+		ThumbnailLoaded( buf, FSASYNC_ERR_FILEOPEN );
+	}
 }
 
 //-----------------------------------------------------------------------------

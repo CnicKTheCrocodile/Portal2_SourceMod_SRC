@@ -544,7 +544,7 @@ void RequestMapRating( void )
 
 int GetMapIndexInPlayOrder( void )
 {
-	PublishedFileId_t nMapID = (uint64) atol(cm_current_community_map.GetString());
+	PublishedFileId_t nMapID = (uint64) V_atoui64( cm_current_community_map.GetString() );
 
 	// Coop maps will NOT play dialog.  The hooks remain in the maps, so we can change this in
 	// the future if we need to.
@@ -570,7 +570,7 @@ int GetNumMapsPlayed( void )
 
 int SetMapAsPlayed( void )
 {
-	PublishedFileId_t nMapID = (uint64) atol(cm_current_community_map.GetString());
+	PublishedFileId_t nMapID = (uint64) V_atoui64( cm_current_community_map.GetString() );
 	if ( nMapID == 0 )
 		return -2;	// This map isn't a known community map!
 
