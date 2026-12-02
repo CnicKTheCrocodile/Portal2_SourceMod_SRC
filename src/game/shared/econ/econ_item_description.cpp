@@ -914,7 +914,7 @@ void CEconItemDescription::Generate_ItemLevelDesc( const CLocalizationProvider *
 }
 
 #if defined( DEBUG ) && defined( CLIENT_DLL )
-ConVar econ_include_debug_item_description( "econ_include_debug_item_description", "1", FCVAR_CLIENTDLL, "Controls display of the additional debug fields in CEconItemDescription (definition index, etc.)." );
+ConVar econ_include_debug_item_description( "econ_include_debug_item_description", "0", FCVAR_CLIENTDLL, "Controls display of the additional debug fields in CEconItemDescription (definition index, etc.)." );
 
 // --------------------------------------------------------------------------
 // Purpose:

@@ -18,6 +18,19 @@
 class CPortal2ItemDefinition : public CEconItemDefinition
 {
 public:
+	// portal2_src: the per-class model table was only filled by BInitFromKV(), items created
+	// another way (test items, copies) read uninitialized pointers (crash 0xFFFEFFEE)
+	CPortal2ItemDefinition()
+	{
+		m_iDefaultLoadoutSlot = -1;
+		m_iAnimationSlot = -1;
+		for ( int i = 0; i < LOADOUT_COUNT; i++ )
+		{
+			m_pszPlayerDisplayModel[i] = NULL;
+			m_iLoadoutSlots[i] = -1;
+		}
+	}
+
 	// CEconItemDefinition interface.
 	virtual bool	BInitFromKV( KeyValues *pKVItem, CEconItemSchema &schemaa, CUtlVector<CUtlString> *pVecErrors = NULL );
 #if defined(CLIENT_DLL) || defined(GAME_DLL)
@@ -38,7 +51,8 @@ public:
 	bool		CanBeUsedByClass( int iClass ) const { return m_vbClassUsability.IsBitSet( iClass ); }
 	bool		CanBeUsedByAllClasses( void ) const;
 	bool		CanBePlacedInSlot( int nSlot ) const;
-	const char	*GetPlayerDisplayModel( int iClass ) const	{ Assert( iClass >= 0 && iClass < LOADOUT_COUNT ); return m_pszPlayerDisplayModel[iClass]; }
+	// portal2_src: out of range class index (e.g. an unset owner class) returns NULL instead of reading past the array
+	const char	*GetPlayerDisplayModel( int iClass ) const	{ return ( iClass >= 0 && iClass < LOADOUT_COUNT ) ? m_pszPlayerDisplayModel[iClass] : NULL; }
 
 	int			GetLoadoutSlot( int iLoadoutClass ) const;
 #ifndef GC_DLL
