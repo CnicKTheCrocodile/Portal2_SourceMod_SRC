@@ -46,7 +46,7 @@ $Configuration	"Release"
 	}
 }
 
-$Project "Matchmaking (portal2)"
+$Project "Matchmaking (Portal 2)"
 {
 	$Folder	"Link Libraries"
 	{
