@@ -1183,6 +1183,17 @@ void ClientModeShared::FireGameEvent( IGameEvent *event )
 		if ( this == GetFullscreenClientMode() )
 			return;
 
+		// one client mode per split screen slot listens to this event: print it only once
+		// (the same cvar change was shown twice in the chat)
+		static int s_nLastCvarFrame = -1;
+		static char s_szLastCvar[128];
+		char szThisCvar[128];
+		V_snprintf( szThisCvar, sizeof( szThisCvar ), "%s=%s", event->GetString( "cvarname" ), event->GetString( "cvarvalue" ) );
+		if ( s_nLastCvarFrame == gpGlobals->framecount && !V_strcmp( s_szLastCvar, szThisCvar ) )
+			return;
+		s_nLastCvarFrame = gpGlobals->framecount;
+		V_strncpy( s_szLastCvar, szThisCvar, sizeof( s_szLastCvar ) );
+
 		if ( !IsInCommentaryMode() )
 		{
 			wchar_t wszCvarName[64];
