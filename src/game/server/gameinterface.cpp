@@ -910,8 +910,11 @@ void CServerGameDLL::PostToolsInit()
 	}
 }
 
+bool g_bServerDLLShutdownDone = false; // see DllMain in h_export.cpp
+
 void CServerGameDLL::DLLShutdown( void )
 {
+	g_bServerDLLShutdownDone = true;
 
 	// Due to dependencies, these are not autogamesystems
 	ModelSoundsCacheShutdown();

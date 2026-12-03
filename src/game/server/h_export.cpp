@@ -40,6 +40,17 @@ BOOL WINAPI DllMain( HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved )
     }
 	else if ( fdwReason == DLL_PROCESS_DETACH )
     {
+		// The process is exiting (lpvReserved != NULL: not a FreeLibrary). The engine has
+		// already shut down and saved everything; the CRT exit cleanup of this DLL that runs
+		// right after this call can jump into an already unloaded module (client.dll) and the
+		// crash leaves a portal2.exe stuck in Windows. End the process now, without it.
+		// The engine unloads server.dll with FreeLibrary at the very end of its shutdown
+		// (lpvReserved == NULL then): DLLShutdown has run, nothing else uses the game anymore.
+		extern bool g_bServerDLLShutdownDone;
+		if ( lpvReserved != NULL || g_bServerDLLShutdownDone )
+		{
+			TerminateProcess( GetCurrentProcess(), 0 );
+		}
     }
 	return TRUE;
 }
