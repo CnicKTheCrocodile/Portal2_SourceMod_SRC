@@ -319,6 +319,11 @@ void CBaseHudChatLine::ApplySchemeSettings(vgui::IScheme *pScheme)
 	BaseClass::ApplySchemeSettings(pScheme);
 
 	m_hFont = pScheme->GetFont( "Default" );
+	if ( m_hFont == vgui::INVALID_FONT || vgui::surface()->GetFontTall( m_hFont ) <= 0 )
+	{
+		// ChatScheme fonts are "isproportional only": ask for the proportional version
+		m_hFont = pScheme->GetFont( "Default", true );
+	}
 
 	SetBgColor( Color( 0, 0, 0, 0 ) );
 
@@ -469,12 +474,27 @@ CBaseHudChatInputLine::CBaseHudChatInputLine( CBaseHudChat *parent, char const *
 	m_pInput->SetMaximumCharCount( 127 );
 }
 
+//-----------------------------------------------------------------------------
+// ChatScheme.res fonts are "isproportional only": the non proportional request
+// returns no font (nothing drawn). Fall back to the proportional version.
+//-----------------------------------------------------------------------------
+static vgui::HFont GetChatSchemeFont( vgui::IScheme *pScheme, const char *pszName )
+{
+	if ( !pScheme )
+		return vgui::INVALID_FONT;
+	vgui::HFont hFont = pScheme->GetFont( pszName, false );
+	if ( hFont == vgui::INVALID_FONT || vgui::surface()->GetFontTall( hFont ) <= 0 )
+		hFont = pScheme->GetFont( pszName, true );
+	return hFont;
+}
+
 void CBaseHudChatInputLine::ApplySchemeSettings(vgui::IScheme *pScheme)
 {
 	BaseClass::ApplySchemeSettings(pScheme);
 	
 	// FIXME:  Outline
-	vgui::HFont hFont = pScheme->GetFont( "ChatFont" );
+	vgui::HFont hFont = GetChatSchemeFont( pScheme, "ChatFont" );
+	m_hChatFont = hFont;
 
 	m_pPrompt->SetFont( hFont );
 	m_pInput->SetFont( hFont );
@@ -485,6 +505,10 @@ void CBaseHudChatInputLine::ApplySchemeSettings(vgui::IScheme *pScheme)
 	m_pPrompt->SetPaintBackgroundEnabled( true );
 	m_pPrompt->SetContentAlignment( vgui::Label::a_west );
 	m_pPrompt->SetTextInset( 2, 0 );
+#if defined( PORTAL2 )
+	// Portal 2: the "Say :" prompt is moved in from the edge of the input line
+	m_pPrompt->SetTextInset( vgui::scheme()->GetProportionalScaledValue( 3 ), 0 );
+#endif
 
 	m_pInput->SetMouseInputEnabled( true );
 
@@ -533,6 +557,25 @@ void CBaseHudChatInputLine::PerformLayout()
 	m_pPrompt->SetBounds( 0, 0, w, tall );
 
 	m_pInput->SetBounds( w + 2, 0, wide - w - 2 , tall );
+
+	// the text entry applies its own scheme after ours and resets its font to a font that
+	// does not exist in ChatScheme (typed text invisible): set the chat font again
+	if ( m_hChatFont != vgui::INVALID_FONT )
+	{
+		m_pInput->SetFont( m_hChatFont );
+		m_pPrompt->SetFont( m_hChatFont );
+	}
+
+#if defined( PORTAL2 )
+	// dark input line and white text, like the Portal 2 chat
+	{
+		Color clrBg( 0, 0, 0, 150 ); // see-through, like the Portal 2 chat
+		m_pInput->SetBgColor( clrBg );
+		m_pPrompt->SetBgColor( Color( 0, 0, 0, 0 ) ); // Portal 2: "Say :" on the frame, only the text field is dark
+		m_pInput->SetFgColor( Color( 255, 255, 255, 255 ) );
+		m_pPrompt->SetFgColor( Color( 255, 255, 255, 255 ) );
+	}
+#endif
 }
 
 vgui::Panel *CBaseHudChatInputLine::GetInputPanel( void )
@@ -806,8 +849,11 @@ CHudChatFilterPanel *CBaseHudChat::GetChatFilterPanel( void )
 	return m_pFilterPanel;
 }
 
+static bool s_bFixChatHistoryFont = false; // set the chat font on the history after its scheme
+
 void CBaseHudChat::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
+	s_bFixChatHistoryFont = true;
 	LoadControlSettings( "resource/UI/BaseChat.res" );
 
 	BaseClass::ApplySchemeSettings( pScheme );
@@ -820,6 +866,7 @@ void CBaseHudChat::ApplySchemeSettings( vgui::IScheme *pScheme )
 	SetMouseInputEnabled( false );
 
 	Color cColor = pScheme->GetColor( "DullWhite", GetBgColor() );
+
 	SetBgColor( Color ( cColor.r(), cColor.g(), cColor.b(), 0 ) );
 
 	GetChatHistory()->SetVerticalScrollbar( false );
@@ -1155,7 +1202,18 @@ void CBaseHudChat::OnTick( void )
 	if ( line )
 	{
 		vgui::HFont font = line->GetFont();
-		m_iFontHeight = vgui::surface()->GetFontTall( font ) + 2;
+		int nFontTall = vgui::surface()->GetFontTall( font );
+		if ( nFontTall <= 0 )
+		{
+			// no valid font on the chat line: use the chat font, so the input line is not
+			// squeezed out of the panel and the history does not fill it
+			nFontTall = vgui::surface()->GetFontTall( GetChatSchemeFont( vgui::scheme()->GetIScheme( GetScheme() ), "ChatFont" ) );
+			if ( nFontTall <= 0 )
+			{
+				nFontTall = 14;
+			}
+		}
+		m_iFontHeight = nFontTall + 2;
 
 		int iChatX, iChatY, iChatW, iChatH;
 		GetBounds( iChatX, iChatY, iChatW, iChatH );
@@ -1170,6 +1228,18 @@ void CBaseHudChat::OnTick( void )
 		GetChatHistory()->GetBounds( iChatHistoryX, iChatHistoryY, iChatHistoryW, iChatHistoryH );
 		iChatHistoryH = (iChatH - (m_iFontHeight * 2.25)) - iChatHistoryY;
 		GetChatHistory()->SetBounds( iChatHistoryX, iChatHistoryY, iChatHistoryW, iChatHistoryH );
+	}
+
+	// the history RichText applies its scheme after us with a non proportional "ChatFont"
+	// that ChatScheme does not have (messages invisible): give it the real chat font
+	if ( s_bFixChatHistoryFont && GetChatHistory() )
+	{
+		s_bFixChatHistoryFont = false;
+		vgui::HFont hChatFont = GetChatSchemeFont( vgui::scheme()->GetIScheme( GetScheme() ), "ChatFont" );
+		if ( hChatFont != vgui::INVALID_FONT )
+		{
+			GetChatHistory()->SetFont( hChatFont );
+		}
 	}
 
 	FadeChatHistory();
@@ -1275,7 +1345,7 @@ void CBaseHudChat::StartMessageMode( int iMessageModeType )
 		if ( GetChatHistory() )
 		{
 			// TERROR: hack to get ChatFont back
-			GetChatHistory()->SetFont( vgui::scheme()->GetIScheme( GetScheme() )->GetFont( "ChatFont", false ) );
+			GetChatHistory()->SetFont( GetChatSchemeFont( vgui::scheme()->GetIScheme( GetScheme() ), "ChatFont" ) );
 			GetChatHistory()->SetMouseInputEnabled( true );
 			GetChatHistory()->SetKeyBoardInputEnabled( false );
 			GetChatHistory()->SetVerticalScrollbar( true );
@@ -1367,6 +1437,139 @@ void CBaseHudChat::StopMessageMode( bool bFade )
 }
 
 
+// Portal 2 chat look: light grey frame and black history, both very see-through (the level
+// stays visible behind the chat, like in Portal 2)
+#if defined( PORTAL2 )
+#define CHAT_PORTAL2_FRAME_RGB		142, 142, 142
+#define CHAT_PORTAL2_FRAME_SCALE	1.0f	// tiles drawn in PaintBackground with this alpha x2
+#define CHAT_PORTAL2_HISTORY_SCALE	1.0f
+#else
+#define CHAT_PORTAL2_FRAME_RGB		GetBgColor().r(), GetBgColor().g(), GetBgColor().b()
+#define CHAT_PORTAL2_FRAME_SCALE	1.0f
+#define CHAT_PORTAL2_HISTORY_SCALE	1.0f
+#endif
+
+//-----------------------------------------------------------------------------
+// Portal 2 chat frame: drawn with the menu tiles of the community menus
+// (vgui/menu_tiles/alt/UI_tile_128_*), like the chat of Portal 2. The frame alpha follows
+// the chat fade (background color alpha set in FadeChatHistory).
+//-----------------------------------------------------------------------------
+#if defined( PORTAL2 )
+enum ChatTiles_e
+{
+	CHAT_TILE_TOP_LEFT = 0, CHAT_TILE_TOP, CHAT_TILE_TOP_RIGHT,
+	CHAT_TILE_LEFT, CHAT_TILE_INTERIOR, CHAT_TILE_RIGHT,
+	CHAT_TILE_BOTTOM_LEFT, CHAT_TILE_BOTTOM, CHAT_TILE_BOTTOM_RIGHT,
+	CHAT_TILE_INTERIOR2, CHAT_TILE_INTERIOR3,	// random interior variations
+	CHAT_TILE_COUNT
+};
+
+static const char *s_pszChatTileNames[CHAT_TILE_COUNT] =
+{
+	"vgui/menu_tiles/alt/UI_tile_128_crnr_topL",
+	"vgui/menu_tiles/alt/UI_tile_128_top",
+	"vgui/menu_tiles/alt/UI_tile_128_crnr_topR",
+	"vgui/menu_tiles/alt/UI_tile_128_left",
+	"vgui/menu_tiles/alt/UI_tile_128_interior1",
+	"vgui/menu_tiles/alt/UI_tile_128_right",
+	"vgui/menu_tiles/alt/UI_tile_128_crnr_bottomL",
+	"vgui/menu_tiles/alt/UI_tile_128_bottom",
+	"vgui/menu_tiles/alt/UI_tile_128_crnr_bottomR",
+	"vgui/menu_tiles/alt/UI_tile_128_interior2",
+	"vgui/menu_tiles/alt/UI_tile_128_interior3",
+};
+#endif
+
+#define CHAT_TILE_ALPHA_SCALE	0.35f	// tile opacity = fade alpha x this (0.35 -> ~44 / 255)
+
+void CBaseHudChat::PaintBackground()
+{
+#if defined( PORTAL2 )
+	static int s_nChatTileIds[CHAT_TILE_COUNT] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+	if ( s_nChatTileIds[0] == -1 )
+	{
+		for ( int i = 0; i < CHAT_TILE_COUNT; ++i )
+		{
+			s_nChatTileIds[i] = vgui::surface()->CreateNewTextureID();
+			vgui::surface()->DrawSetTextureFile( s_nChatTileIds[i], s_pszChatTileNames[i], true, false );
+		}
+	}
+
+	// fade alpha goes up to CHAT_HISTORY_ALPHA (127): the tiles stay see-through like in
+	// Portal 2 (~30% opaque, the level stays visible behind the chat)
+	int nAlpha = clamp( (int)( GetBgColor().a() * CHAT_TILE_ALPHA_SCALE ), 0, 255 );
+	if ( nAlpha <= 0 )
+		return;
+
+	int wide, tall;
+	GetSize( wide, tall );
+
+	// tile size: same tile grid as the Portal 2 chat (about a sixth of the chat width),
+	// scaled with the screen height
+	int nScreenWide, nScreenTall;
+	vgui::surface()->GetScreenSize( nScreenWide, nScreenTall );
+	// Portal 2: three rows of tiles over the chat height
+	int nTile = MAX( 8, ( tall + 2 ) / 3 );
+
+	vgui::surface()->DrawSetColor( Color( 255, 255, 255, nAlpha ) );
+	for ( int y = 0; y < tall; y += nTile )
+	{
+		int y1 = MIN( y + nTile, tall );
+		bool bTop = ( y == 0 ), bBottom = ( y + nTile >= tall );
+		for ( int x = 0; x < wide; x += nTile )
+		{
+			int x1 = MIN( x + nTile, wide );
+			bool bLeft = ( x == 0 ), bRight = ( x + nTile >= wide );
+
+			int nRow = bTop ? 0 : ( bBottom ? 2 : 1 );
+			int nCol = bLeft ? 0 : ( bRight ? 2 : 1 );
+			int nTexture = nRow * 3 + nCol;
+
+			// like the Portal 2 menus: some interior tiles use interior2 / interior3 (about
+			// 1 in 10). Picked from the tile position so the pattern does not change each frame.
+			if ( nTexture == CHAT_TILE_INTERIOR )
+			{
+				unsigned int nHash = (unsigned int)( ( x / nTile ) * 73856093 ) ^ (unsigned int)( ( y / nTile ) * 19349663 );
+				nHash = ( nHash ^ ( nHash >> 13 ) ) * 0x5bd1e995;
+				nHash ^= nHash >> 15;
+				if ( nHash % 100 < 10 )
+				{
+					nTexture = ( nHash & 0x100 ) ? CHAT_TILE_INTERIOR3 : CHAT_TILE_INTERIOR2;
+				}
+			}
+
+			// the last row / column is cut: keep its outer edge (right / bottom side of the texture)
+			float s0 = 0.0f, t0 = 0.0f, s1 = 1.0f, t1 = 1.0f;
+			if ( bRight && !bLeft )
+				s0 = 1.0f - (float)( x1 - x ) / nTile;
+			if ( bBottom && !bTop )
+				t0 = 1.0f - (float)( y1 - y ) / nTile;
+
+			vgui::surface()->DrawSetTexture( s_nChatTileIds[nTexture] );
+			vgui::surface()->DrawTexturedSubRect( x, y, x1, y1, s0, t0, s1, t1 );
+		}
+	}
+
+	// Portal 2: thin light outline around the history and around the text field
+	vgui::surface()->DrawSetColor( Color( 255, 255, 255, nAlpha / 3 ) );
+	if ( GetChatHistory() && GetChatHistory()->IsVisible() )
+	{
+		int hx, hy, hw, hh;
+		GetChatHistory()->GetBounds( hx, hy, hw, hh );
+		vgui::surface()->DrawOutlinedRect( hx, hy, hx + hw, hy + hh );
+	}
+	if ( m_pChatInput && m_pChatInput->IsVisible() && m_pChatInput->GetInputPanel() )
+	{
+		int lx, ly, ix, iy, iw, ih;
+		m_pChatInput->GetPos( lx, ly );
+		m_pChatInput->GetInputPanel()->GetBounds( ix, iy, iw, ih );
+		vgui::surface()->DrawOutlinedRect( lx + ix, ly + iy, lx + ix + iw, ly + iy + ih );
+	}
+#else
+	BaseClass::PaintBackground();
+#endif
+}
+
 void CBaseHudChat::FadeChatHistory( void )
 {
 	if ( IsGameConsole() )
@@ -1378,6 +1581,7 @@ void CBaseHudChat::FadeChatHistory( void )
 	int alpha = frac * CHAT_HISTORY_ALPHA;
 	alpha = clamp( alpha, 0, CHAT_HISTORY_ALPHA );
 
+
 	if ( alpha >= 0 )
 	{
 		if ( GetChatHistory() )
@@ -1386,8 +1590,8 @@ void CBaseHudChat::FadeChatHistory( void )
 			{
 				// fade in
 				SetAlpha( 255 );
-				GetChatHistory()->SetBgColor( Color( 0, 0, 0, CHAT_HISTORY_ALPHA - alpha ) );
-				SetBgColor( Color( GetBgColor().r(), GetBgColor().g(), GetBgColor().b(), CHAT_HISTORY_ALPHA - alpha ) );
+				GetChatHistory()->SetBgColor( Color( 0, 0, 0, ( CHAT_HISTORY_ALPHA - alpha ) * CHAT_PORTAL2_HISTORY_SCALE ) );
+				SetBgColor( Color( CHAT_PORTAL2_FRAME_RGB, ( CHAT_HISTORY_ALPHA - alpha ) * CHAT_PORTAL2_FRAME_SCALE ) );
 				m_pChatInput->GetPrompt()->SetAlpha( (CHAT_HISTORY_ALPHA*2) - alpha );
 				m_pChatInput->GetInputPanel()->SetAlpha( (CHAT_HISTORY_ALPHA*2) - alpha );
 				m_pFiltersButton->SetAlpha( (CHAT_HISTORY_ALPHA*2) - alpha );
@@ -1395,8 +1599,8 @@ void CBaseHudChat::FadeChatHistory( void )
 			else
 			{
 				// fade out
-				GetChatHistory()->SetBgColor( Color( 0, 0, 0, alpha ) );
-				SetBgColor( Color( GetBgColor().r(), GetBgColor().g(), GetBgColor().b(), alpha ) );
+				GetChatHistory()->SetBgColor( Color( 0, 0, 0, alpha * CHAT_PORTAL2_HISTORY_SCALE ) );
+				SetBgColor( Color( CHAT_PORTAL2_FRAME_RGB, alpha * CHAT_PORTAL2_FRAME_SCALE ) );
 				m_pChatInput->GetPrompt()->SetAlpha( alpha );
 				m_pChatInput->GetInputPanel()->SetAlpha( alpha );
 				m_pFiltersButton->SetAlpha( alpha );
@@ -1452,12 +1656,42 @@ Color CBaseHudChat::GetTextColorForClient( TextColor colorNum, int clientIndex )
 //-----------------------------------------------------------------------------
 Color CBaseHudChat::GetDefaultTextColor( void )
 {
+#if defined( PORTAL2 )
+	return Color( 255, 255, 255, 255 ); // Portal 2: chat text in white
+#else
 	return g_ColorYellow;
+#endif
 }
 
 //-----------------------------------------------------------------------------
 Color CBaseHudChat::GetClientColor( int clientIndex )
 {
+#if defined( PORTAL2 )
+	// Portal 2 coop: player names in their team color, everything else in white
+	if ( clientIndex > 0 )
+	{
+		// the player entity knows its team even when the player resource is not up to date
+		int nTeam = 0;
+		C_BasePlayer *pPlayer = UTIL_PlayerByIndex( clientIndex );
+		if ( pPlayer )
+		{
+			nTeam = pPlayer->GetTeamNumber();
+		}
+		if ( nTeam < 2 && g_PR )
+		{
+			nTeam = g_PR->GetTeam( clientIndex );
+		}
+		switch ( nTeam )
+		{
+		case 3: // TEAM_BLUE (Atlas)
+			return Color( 0x3E, 0xA2, 0xFF, 255 );
+		case 2: // TEAM_RED (P-body)
+			return Color( 0xFF, 0xA2, 0x1A, 255 );
+		}
+	}
+	return Color( 255, 255, 255, 255 );
+#endif
+
 	if ( clientIndex == 0 ) // console msg
 	{
 		return g_ColorGreen;

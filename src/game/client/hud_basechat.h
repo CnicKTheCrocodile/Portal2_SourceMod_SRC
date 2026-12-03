@@ -238,6 +238,7 @@ public:
 	virtual void	StopMessageMode( bool bFade = true );
 	void			Send( void );
 
+	virtual void	PaintBackground();	// Portal 2: tiled frame (vgui/menu_tiles/alt)
 	virtual void	ApplySchemeSettings(vgui::IScheme *pScheme);
 	virtual void	Paint( void );
 	virtual void	OnTick( void );
@@ -393,6 +394,7 @@ public:
 protected:
 	vgui::Label		*m_pPrompt;
 	CBaseHudChatEntry	*m_pInput;
+	vgui::HFont			m_hChatFont = 0;	// ChatFont (proportional fallback), see PerformLayout
 };
 
 

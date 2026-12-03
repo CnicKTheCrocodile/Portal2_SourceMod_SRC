@@ -60,6 +60,25 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
 
 	g_pVGuiLocalize->ConstructString( szBuf[5], sizeof( szBuf[5] ), msg_text, 4, szBuf[1], szBuf[2], szBuf[3], szBuf[4] );
 
+	// the Portal 2 chat strings have no color markup: mark the player name so it is drawn in
+	// its team color (CBaseHudChat::GetClientColor), the rest of the line in white
+	if ( client > 0 && szBuf[1][0] && szBuf[5][0] != COLOR_NORMAL && szBuf[5][0] != COLOR_PLAYERNAME &&
+		 szBuf[5][0] != COLOR_USEOLDCOLORS )
+	{
+		wchar_t *pName = wcsstr( szBuf[5], szBuf[1] );
+		if ( pName )
+		{
+			wchar_t szMarked[300];
+			int nBefore = pName - szBuf[5];
+			int nName = V_wcslen( szBuf[1] );
+			V_snwprintf( szMarked, ARRAYSIZE( szMarked ), L"%c%.*s%c%.*s%c%s",
+				(wchar_t)COLOR_NORMAL, nBefore, szBuf[5],
+				(wchar_t)COLOR_PLAYERNAME, nName, pName,
+				(wchar_t)COLOR_NORMAL, pName + nName );
+			V_wcsncpy( szBuf[5], szMarked, sizeof( szBuf[5] ) );
+		}
+	}
+
 	char ansiString[512];
 	g_pVGuiLocalize->ConvertUnicodeToANSI( ConvertCRtoNL( szBuf[5] ), ansiString, sizeof( ansiString ) );
 
@@ -87,9 +106,19 @@ void CHudChat::MsgFunc_SayText( bf_read &msg )
 {
 	char szString[256];
 
-	msg.ReadByte(); // client ID
+	int client = msg.ReadByte(); // client ID
 	msg.ReadString( szString, sizeof(szString) );
-	Printf( CHAT_FILTER_NONE, "%s", szString );
+
+	if ( client > 0 && (unsigned char)szString[0] >= 32 )
+	{
+		// player chat ("Name: text", no color markup): COLOR_USEOLDCOLORS makes the chat
+		// color the player name (team color) and the rest of the line in white
+		ChatPrintf( client, CHAT_FILTER_NONE, "%c%s", COLOR_USEOLDCOLORS, szString );
+	}
+	else
+	{
+		Printf( CHAT_FILTER_NONE, "%s", szString );
+	}
 }
 
 
