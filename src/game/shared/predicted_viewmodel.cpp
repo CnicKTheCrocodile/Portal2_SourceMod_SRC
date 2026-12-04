@@ -48,8 +48,17 @@ ConVar cl_wpn_sway_interp( "cl_wpn_sway_interp", "0.1", FCVAR_CLIENTDLL );
 ConVar cl_wpn_sway_scale( "cl_wpn_sway_scale", "1.0", FCVAR_CLIENTDLL|FCVAR_CHEAT );
 #endif
 
-void CPredictedViewModel::CalcViewModelLag( Vector& origin, QAngle& angles, QAngle& /*original_angles*/ )
+void CPredictedViewModel::CalcViewModelLag( Vector& origin, QAngle& angles, QAngle& original_angles )
 {
+#if defined( CLIENT_DLL ) && defined( PORTAL2 )
+	// Coop: same weapon lag as single player (CBaseViewModel). Only for the rendered frame,
+	// not for the prediction passes (they would advance the lag several times per frame).
+	if ( prediction->InPrediction() )
+		return;
+	BaseClass::CalcViewModelLag( origin, angles, original_angles );
+	return;
+#endif
+
 #ifdef CLIENT_DLL
 	float interp = cl_wpn_sway_interp.GetFloat();
 	if ( !interp )

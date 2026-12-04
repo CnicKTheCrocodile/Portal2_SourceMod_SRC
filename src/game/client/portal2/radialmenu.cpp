@@ -77,6 +77,7 @@ ConVar cl_rosette_gamepad_expand_time( "cl_rosette_gamepad_expand_time", "0.5" )
 
 void FlushClientMenus( void );
 void CloseRadialMenuCommand( RadialMenuTypes_t menuType, bool bForceClose = false );
+static void RadialMenuTakeMouseDelta( int nSlot, int &dx, int &dy );
 
 
 static ClientMenuManager TheClientMenuManager;
@@ -313,24 +314,11 @@ void CRadialMenuPanel::ShowPanel( bool bShow )
 		ShiftSteamControllerInput( bShow );
 		return;
 	}
-	if ( g_pInputSystem->GetControllerTypeForSlot( GET_ACTIVE_SPLITSCREEN_SLOT() ) == INPUT_TYPE_X360 )
-		return;
-	if ( BaseClass::IsVisible() == bShow )
-		return;
 
-	if ( bShow )
-	{
-		Activate();
-
-		SetMouseInputEnabled( true );
-	}
-	else
-	{
-		SetVisible( false );
-		SetMouseInputEnabled( false );
-	}
-
-	m_pViewPort->ShowBackGround( false );
+	// Keyboard/mouse and Xbox controller: this panel no longer frees the OS cursor. The cursor
+	// stays locked and the radial menu uses a virtual cursor fed by the mouse movement
+	// (CInput::MouseMove) or the stick. Freeing it depended on the controller type, which was
+	// wrong for the keyboard/mouse player once a gamepad was plugged in (split screen).
 }
 
 
@@ -1212,15 +1200,11 @@ void CRadialMenu::OnThink( void )
 		ClearGlowEntity();
 	}
 
-#if defined(POSIX)
+	// virtual cursor: mouse movement given by CInput::MouseMove (OS cursor stays locked)
 	int dx, dy;
-	engine->GetMouseDelta( dx, dy );
+	RadialMenuTakeMouseDelta( nSlot, dx, dy );
 	m_cursorX += dx;
 	m_cursorY += dy;
-#else
-	vgui::surface()->SurfaceGetCursorPos( m_cursorX, m_cursorY );
-	ScreenToLocal( m_cursorX, m_cursorY );
-#endif
 
 	if ( engine->IsRecordingDemo() )
 	{
@@ -1244,10 +1228,8 @@ void CRadialMenu::OnThink( void )
 
 	if ( m_bFirstCentering )
 	{
-#ifndef POSIX
-		LocalToScreen( centerx, centery );
-		vgui::surface()->SurfaceSetCursorPos( centerx, centery );
-#endif
+		// start in the middle of the menu, drop the movement made before it opened
+		RadialMenuTakeMouseDelta( nSlot, dx, dy );
 		m_cursorX = centerx;
 		m_cursorY = centery;
 		SetArmedButtonDir( CENTER );
@@ -1261,7 +1243,7 @@ void CRadialMenu::OnThink( void )
 		float cursorDistY = ( m_cursorY - centery );
 		float buttonRadius = MAX( m_maxButtonX - centerx, m_maxButtonY - centery ) * 0.3f;
 
-		if ( cursorDistX != 0.0f && cursorDistY != 0.0f )
+		if ( cursorDistX != 0.0f || cursorDistY != 0.0f )
 		{
 			float cursorDist = sqrt( Sqr(cursorDistX) + Sqr(cursorDistY) );
 
@@ -1275,15 +1257,10 @@ void CRadialMenu::OnThink( void )
 				m_cursorY = centery + cursorDistY;
 			}
 
-#ifndef POSIX
-			LocalToScreen( m_cursorX, m_cursorY );
 			if ( RadialMenuDebug.GetBool() )
 			{
-				Msg( "%f: rosette warping cursor to %d %d\n", gpGlobals->curtime, m_cursorX, m_cursorY );
+				Msg( "%f: rosette cursor %d %d (centre %d %d)\n", gpGlobals->curtime, m_cursorX, m_cursorY, centerx, centery );
 			}
-
-			vgui::surface()->SurfaceSetCursorPos( m_cursorX, m_cursorY );
-#endif
 		}
 
 		float fJoyForward, fJoySide, fJoyPitch, fJoyYaw = 0.0f;
@@ -2148,6 +2125,42 @@ bool IsRadialMenuOpen( void )
 }
 
 //--------------------------------------------------------------------------------------------------------
+// Keyboard/mouse radial menu: the OS cursor stays locked (FPS mode) and the mouse movement is
+// given to the menu as a virtual cursor (see CInput::MouseMove). The real cursor position is not
+// used: in split screen it did not match the menu (wrong centre, cursor leaving the menu).
+//--------------------------------------------------------------------------------------------------------
+ConVar cl_radial_mouse_scale( "cl_radial_mouse_scale", "1.0", FCVAR_ARCHIVE, "Speed of the radial menu cursor with the mouse" );
+
+static float s_flRadialMouseDX[ MAX_SPLITSCREEN_PLAYERS ];
+static float s_flRadialMouseDY[ MAX_SPLITSCREEN_PLAYERS ];
+
+void RadialMenuAddMouseDelta( int nSlot, float dx, float dy )
+{
+	if ( nSlot < 0 || nSlot >= MAX_SPLITSCREEN_PLAYERS )
+		return;
+	s_flRadialMouseDX[ nSlot ] += dx * cl_radial_mouse_scale.GetFloat();
+	s_flRadialMouseDY[ nSlot ] += dy * cl_radial_mouse_scale.GetFloat();
+}
+
+static void RadialMenuTakeMouseDelta( int nSlot, int &dx, int &dy )
+{
+	dx = dy = 0;
+	if ( nSlot < 0 || nSlot >= MAX_SPLITSCREEN_PLAYERS )
+		return;
+	dx = (int)s_flRadialMouseDX[ nSlot ];
+	dy = (int)s_flRadialMouseDY[ nSlot ];
+	s_flRadialMouseDX[ nSlot ] -= dx;	// keep the fraction for the next frame
+	s_flRadialMouseDY[ nSlot ] -= dy;
+}
+
+// True as soon as the menu is shown (fade in / fade out included)
+bool IsRadialMenuVisible( void )
+{
+	CRadialMenu *pRadialMenu = GET_HUDELEMENT( CRadialMenu );
+	return pRadialMenu && pRadialMenu->IsVisible();
+}
+
+//--------------------------------------------------------------------------------------------------------
 bool OpenRadialMenuCommand( RadialMenuTypes_t menuType)
 {
 	if ( !g_pGameRules )
@@ -2220,16 +2233,6 @@ void CloseRadialMenuCommand( RadialMenuTypes_t menuType, bool bForceClose /*= fa
 	if ( wasOpen || bForceClose )
 	{
 		pRadialMenu->ChooseArmedButton();
-
-		if ( pRadialMenu->IsMouseInputEnabled() )
-		{
-			int wide, tall;
-			pRadialMenu->GetSize( wide, tall );
-			wide /= 2;
-			tall /= 2;
-			pRadialMenu->LocalToScreen( wide, tall );
-			vgui::surface()->SurfaceSetCursorPos( wide, tall );
-		}
 
 		if ( bForceClose )
 		{

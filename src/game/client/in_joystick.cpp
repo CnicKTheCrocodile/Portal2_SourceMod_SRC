@@ -848,6 +848,14 @@ extern void IN_ForceSpeedDown( );
 
 bool CInput::ControllerModeActive( void )
 {
+	// Split screen on PC: the keyboard/mouse player (in_forceuser) and the gamepad player share
+	// m_bControllerMode; decide per player so the gamepad does not switch the other one.
+	if ( IsPC() && engine->IsSplitScreenActive() )
+	{
+		extern ConVar in_forceuser;
+		return ( in_joystick.GetInt() != 0 && GET_ACTIVE_SPLITSCREEN_SLOT() != in_forceuser.GetInt() );
+	}
+
 	return ( in_joystick.GetInt() != 0 && m_bControllerMode );
 }
 
@@ -1234,7 +1242,8 @@ void CInput::JoyStickMove( float frametime, CUserCmd *cmd )
 		return;
 
 #ifdef PORTAL2
-	if ( IsRadialMenuOpen() )
+	// shown (fade in included): the sticks drive the menu, never the camera
+	if ( IsRadialMenuVisible() )
 		return;
 #endif
 

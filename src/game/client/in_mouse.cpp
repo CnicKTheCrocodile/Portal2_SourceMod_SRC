@@ -743,6 +743,19 @@ void CInput::MouseMove( int nSlot, CUserCmd *cmd )
 		// Let the client mode at the mouse input before it's used
 		GetClientMode()->OverrideMouseInput( &mouse_x, &mouse_y );
 
+#ifdef PORTAL2
+		// Radial menu shown with keyboard/mouse: the movement drives the menu cursor, not the camera
+		extern bool IsRadialMenuVisible( void );
+		extern void RadialMenuAddMouseDelta( int nSlot, float dx, float dy );
+		if ( IsRadialMenuVisible() && !ControllerModeActive() )
+		{
+			RadialMenuAddMouseDelta( nSlot, mx, my );
+			ResetMouse();
+			engine->SetViewAngles( viewangles );
+			return;
+		}
+#endif
+
 		// Add mouse X/Y movement to cmd
 		ApplyMouse( nSlot, viewangles, cmd, mouse_x, mouse_y );
 

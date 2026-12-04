@@ -1334,6 +1334,14 @@ void CBaseHudChat::Printf( int iFilter, const char *fmt, ... )
 //-----------------------------------------------------------------------------
 void CBaseHudChat::StartMessageMode( int iMessageModeType )
 {
+#ifdef PORTAL2
+	// No chat while a radial menu is shown: the chat frees the mouse cursor and takes the
+	// keyboard, which breaks the radial menu (it is driven by the locked mouse).
+	extern bool IsRadialMenuVisible( void );
+	if ( IsRadialMenuVisible() )
+		return;
+#endif
+
 	m_nMessageMode = iMessageModeType;
 	cl_chat_active.SetValue( m_nMessageMode );
 

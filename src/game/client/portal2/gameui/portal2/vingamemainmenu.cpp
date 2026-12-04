@@ -1192,8 +1192,9 @@ void InGameMainMenu::OnKeyCodePressed( KeyCode code )
 #endif
 
 #if !defined( _GAMECONSOLE ) 
-	// FIXME : Temporary change for GDC - Steamcontroller is falling into this UI and can't escape properly.
-	//case KEY_XBUTTON_LEFT_SHOULDER:
+	// The footer "ROBOT ENRICHMENT" button sends KEY_XBUTTON_LEFT_SHOULDER (vfooterpanel.cpp).
+	// It was commented out (temporary GDC change), so clicking the button did nothing.
+	case KEY_XBUTTON_LEFT_SHOULDER:
 	case STEAMCONTROLLER_LEFT_BUMPER:
 		engine->ExecuteClientCmd( "open_econui" );
 		return;

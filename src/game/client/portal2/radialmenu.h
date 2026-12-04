@@ -243,6 +243,8 @@ protected:
 };
 
 bool IsRadialMenuOpen( void );
+bool IsRadialMenuVisible( void );
+void RadialMenuAddMouseDelta( int nSlot, float dx, float dy );
 
 
 #endif // RADIALMENU_H
