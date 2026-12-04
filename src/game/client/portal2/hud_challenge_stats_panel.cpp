@@ -201,6 +201,13 @@ void CHUDChallengeStats::OnTick( void )
 		UpdateTimeLabel( pPlayer );
 	}
 
+	// Waiting for the leaderboard / in-game menu windows here would hide the GameUI every
+	// tick (pressing ESC in coop closed the menu at once), so drop the request.
+	if ( m_bDisplayLeaderboardHUD )
+	{
+		m_bDisplayLeaderboardHUD = false;
+	}
+
 	if ( m_bDisplayLeaderboardHUD )
 	{
 		bool bSaveInProgress = engine->IsSaveInProgress();
