@@ -35,6 +35,9 @@ public:
 	// level loading progress, returns true if the screen needs updating
 	virtual bool		UpdateProgressBar( float progress, const char *statusText ) = 0;
 	virtual unsigned int	GetLoadingVPANEL( void ) = 0;
+
+	// moves the "LOADING" disc under another panel (classic GameUI changelevel)
+	virtual void		SetLoadingParent( vgui::VPANEL parent ) = 0;
 };
 
 extern ILoadingDisc *loadingdisc;

@@ -3072,6 +3072,10 @@ void CViewRender::RenderView( const CViewSetup &view, const CViewSetup &hudViewS
 
 			Render2DEffectsPostHUD( hudViewSetup );
 
+			// classic GameUI: keep a copy of the finished frame for the changelevel freeze frame
+			extern void VGui_CaptureTransitionFrame();
+			VGui_CaptureTransitionFrame();
+
 			g_bRenderingView = false;
 
 			// We can no longer use the 'current view' stuff set up in ViewDrawScene

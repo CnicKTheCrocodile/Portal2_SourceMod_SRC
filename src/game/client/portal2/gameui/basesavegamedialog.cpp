@@ -8,6 +8,7 @@
 #include "basesavegamedialog.h"
 #include "filesystem.h"
 #include "savegame_version.h"
+#include "EngineInterface.h"
 #include "vgui_controls/panellistpanel.h"
 #include "vgui_controls/label.h"
 #include "vgui_controls/imagepanel.h"
@@ -63,6 +64,10 @@ public:
 		SetSize( 200, 140 );
 
 		LoadControlSettings( "resource/SaveGamePanel.res" );
+
+		// Portal 2 save screenshots are larger than the HL2 ones: scale them into the
+		// size given by SaveGamePanel.res instead of resizing the panel to the image
+		m_pSaveGameImage->SetShouldScaleImage( true );
 
 		m_FillColor = m_pSaveGameScreenshotBackground->GetFillColor();
 	}
@@ -213,7 +218,7 @@ void CBaseSaveGameDialog::ScanSavedGames()
 {
 	// populate list box with all saved games on record:
 	char	szDirectory[_MAX_PATH];
-	Q_snprintf( szDirectory, sizeof( szDirectory ), "save/*.sav" );
+	Q_snprintf( szDirectory, sizeof( szDirectory ), "%s*.sav", engine->GetSaveDirName() ); // SAVE/<steamid>/
 
 	// clear the current list
 	m_pGameList->DeleteAllItems();
@@ -231,7 +236,7 @@ void CBaseSaveGameDialog::ScanSavedGames()
 		}
 
 		char szFileName[_MAX_PATH];
-		Q_snprintf(szFileName, sizeof( szFileName ), "save/%s", pFileName);
+		Q_snprintf(szFileName, sizeof( szFileName ), "%s%s", engine->GetSaveDirName(), pFileName);
 
 		// Only load save games from the current mod's save dir
 		if( !g_pFullFileSystem->FileExists( szFileName, "MOD" ) )
@@ -292,8 +297,8 @@ void CBaseSaveGameDialog::AddSaveGameItemToList( int saveIndex )
 //-----------------------------------------------------------------------------
 bool CBaseSaveGameDialog::ParseSaveData( char const *pszFileName, char const *pszShortName, SaveGameDescription_t &save )
 {
-	char    szMapName[SAVEGAME_MAPNAME_LEN];
-	char    szComment[SAVEGAME_COMMENT_LEN];
+	char    szMapName[MAX_PATH];	// SaveReadNameAndComment writes up to MAX_PATH
+	char    szComment[MAX_PATH];
 	char    szElapsedTime[SAVEGAME_ELAPSED_LEN];
 
 	if ( !pszFileName || !pszShortName )
@@ -497,11 +502,11 @@ int SaveReadNameAndComment( FileHandle_t f, char *name, char *comment )
 
 		if (!stricmp(pFieldName, "comment"))
 		{
-			Q_strncpy(comment, pData, nFieldSize);
+			Q_strncpy(comment, pData, MIN( nFieldSize, MAX_PATH ));	// Portal 2 saves: longer fields
 		}
 		else if (!stricmp(pFieldName, "mapName"))
 		{
-			Q_strncpy(name, pData, nFieldSize);
+			Q_strncpy(name, pData, MIN( nFieldSize, MAX_PATH ));
 		};
 
 		// Move to Start of next field.

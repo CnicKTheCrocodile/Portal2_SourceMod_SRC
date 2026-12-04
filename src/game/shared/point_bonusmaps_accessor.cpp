@@ -1,6 +1,8 @@
 //========= Copyright © 1996-2005, Valve Corporation, All rights reserved. ============//
 //
-// Purpose: 
+// Purpose: Bonus maps accessor entity + challenge helpers. The Portal 2 GameUI
+//          interface has no bonus maps functions, so these go through
+//          IBonusMapsAccessor exposed by client.dll (classic GameUI database).
 //
 // $NoKeywords: $
 //
@@ -8,16 +10,35 @@
 
 #include "cbase.h"
 
-#include "gameui/igameui.h"
+#include "ibonusmapsaccessor.h"
 #include "fmtstr.h"
 #include "igameevents.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-// See interface.h/.cpp for specifics:  basically this ensures that we actually Sys_UnloadModule the dll and that we don't call Sys_LoadModule 
-//  over and over again.
-static CDllDemandLoader g_GameUI( "gameui" );
+//-----------------------------------------------------------------------------
+// Purpose: Finds the bonus maps database living in client.dll (listen server only)
+//-----------------------------------------------------------------------------
+static IBonusMapsAccessor *GetBonusMapsAccessor( void )
+{
+	static IBonusMapsAccessor *s_pAccessor = NULL;
+	if ( s_pAccessor )
+		return s_pAccessor;
+
+#ifndef CLIENT_DLL
+	if ( engine->IsDedicatedServer() )
+		return NULL;
+#endif
+
+	CreateInterfaceFn clientFactory = Sys_GetFactory( "client.dll" );
+	if ( clientFactory )
+	{
+		s_pAccessor = (IBonusMapsAccessor *) clientFactory( BONUSMAPSACCESSOR_INTERFACE_VERSION, NULL );
+	}
+
+	return s_pAccessor;
+}
 
 #ifndef CLIENT_DLL
 
@@ -30,8 +51,6 @@ public:
 	DECLARE_CLASS( CPointBonusMapsAccessor, CPointEntity );
 	DECLARE_DATADESC();
 
-	virtual void	Activate( void );
-
 	void InputUnlock( inputdata_t& inputdata );
 	void InputComplete( inputdata_t& inputdata );
 	void InputSave( inputdata_t& inputdata );
@@ -39,7 +58,6 @@ public:
 private:
 	string_t	m_String_tFileName;
 	string_t	m_String_tMapName;
-	IGameUI		*m_pGameUI;
 };
 
 BEGIN_DATADESC( CPointBonusMapsAccessor )
@@ -53,110 +71,72 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( point_bonusmaps_accessor, CPointBonusMapsAccessor );
 
-void CPointBonusMapsAccessor::Activate( void )
-{
-	BaseClass::Activate();
-
-	CreateInterfaceFn gameUIFactory = g_GameUI.GetFactory();
-	if ( gameUIFactory )
-	{
-		m_pGameUI = (IGameUI *) gameUIFactory(GAMEUI_INTERFACE_VERSION, NULL );
-	}
-}
-
 void CPointBonusMapsAccessor::InputUnlock( inputdata_t& inputdata )
 {
-#if 0
-	if ( m_pGameUI )
-	{
-		m_pGameUI->BonusMapUnlock( m_String_tFileName.ToCStr(), m_String_tMapName.ToCStr() );
-	}
-#endif
+	IBonusMapsAccessor *pAccessor = GetBonusMapsAccessor();
+	if ( pAccessor )
+		pAccessor->Unlock( m_String_tFileName.ToCStr(), m_String_tMapName.ToCStr() );
 }
 
 void CPointBonusMapsAccessor::InputComplete( inputdata_t& inputdata )
 {
-	if ( m_pGameUI )
+	int iNumAdvancedComplete = 0;
+
+	IBonusMapsAccessor *pAccessor = GetBonusMapsAccessor();
+	if ( pAccessor )
 	{
-		int iNumAdvancedComplete = 0;
+		pAccessor->Complete( m_String_tFileName.ToCStr(), m_String_tMapName.ToCStr() );
+		iNumAdvancedComplete = pAccessor->NumAdvancedCompleted();
+	}
 
-#if 0
-		m_pGameUI->BonusMapComplete( m_String_tFileName.ToCStr(), m_String_tMapName.ToCStr() );
-		iNumAdvancedComplete = m_pGameUI->BonusMapNumAdvancedCompleted();
-#endif
-
-		IGameEvent *event = gameeventmanager->CreateEvent( "advanced_map_complete" );
-		if ( event )
-		{
-			event->SetInt( "numadvanced", iNumAdvancedComplete );
-			gameeventmanager->FireEvent( event );
-		}
+	IGameEvent *event = gameeventmanager->CreateEvent( "advanced_map_complete" );
+	if ( event )
+	{
+		event->SetInt( "numadvanced", iNumAdvancedComplete );
+		gameeventmanager->FireEvent( event );
 	}
 }
 
 void CPointBonusMapsAccessor::InputSave( inputdata_t& inputdata )
 {
-#if 0
-	if ( m_pGameUI )
-		m_pGameUI->BonusMapDatabaseSave();
-#endif
+	IBonusMapsAccessor *pAccessor = GetBonusMapsAccessor();
+	if ( pAccessor )
+		pAccessor->Save();
 }
 
 #endif
 
 void BonusMapChallengeUpdate( const char *pchFileName, const char *pchMapName, const char *pchChallengeName, int iBest )
 {
-	CreateInterfaceFn gameUIFactory = g_GameUI.GetFactory();
-	if ( gameUIFactory )
+	int piNumMedals[ 3 ] = {0};
+
+	IBonusMapsAccessor *pAccessor = GetBonusMapsAccessor();
+	if ( pAccessor )
 	{
-		IGameUI *pGameUI = (IGameUI *) gameUIFactory(GAMEUI_INTERFACE_VERSION, NULL );
-		if ( pGameUI )
-		{
-			int piNumMedals[ 3 ] = {0};
+		pAccessor->ChallengeUpdate( pchFileName, pchMapName, pchChallengeName, iBest );
+		pAccessor->NumMedals( piNumMedals );
+	}
 
-#if 0
-			pGameUI->BonusMapChallengeUpdate( pchFileName, pchMapName, pchChallengeName, iBest );
-			pGameUI->BonusMapNumMedals( piNumMedals );
-#endif
-
-			IGameEvent *event = gameeventmanager->CreateEvent( "challenge_map_complete" );
-			if ( event )
-			{
-				event->SetInt( "numbronze", piNumMedals[ 0 ] );
-				event->SetInt( "numsilver", piNumMedals[ 1 ] );
-				event->SetInt( "numgold", piNumMedals[ 2 ] );
-				gameeventmanager->FireEvent( event );
-			}
-		}	
+	IGameEvent *event = gameeventmanager->CreateEvent( "challenge_map_complete" );
+	if ( event )
+	{
+		event->SetInt( "numbronze", piNumMedals[ 0 ] );
+		event->SetInt( "numsilver", piNumMedals[ 1 ] );
+		event->SetInt( "numgold", piNumMedals[ 2 ] );
+		gameeventmanager->FireEvent( event );
 	}
 }
 
 void BonusMapChallengeNames( char *pchFileName, char *pchMapName, char *pchChallengeName )
 {
-#if 0
-	CreateInterfaceFn gameUIFactory = g_GameUI.GetFactory();
-	if ( gameUIFactory )
-	{
-		IGameUI *pGameUI = (IGameUI *) gameUIFactory(GAMEUI_INTERFACE_VERSION, NULL );
-		if ( pGameUI )
-		{
-			pGameUI->BonusMapChallengeNames( pchFileName, pchMapName, pchChallengeName );
-		}	
-	}
-#endif
+	IBonusMapsAccessor *pAccessor = GetBonusMapsAccessor();
+	if ( pAccessor )
+		pAccessor->ChallengeNames( pchFileName, pchMapName, pchChallengeName );
 }
 
 void BonusMapChallengeObjectives( int &iBronze, int &iSilver, int &iGold )
 {
-#if 0
-	CreateInterfaceFn gameUIFactory = g_GameUI.GetFactory();
-	if ( gameUIFactory )
-	{
-		IGameUI *pGameUI = (IGameUI *) gameUIFactory(GAMEUI_INTERFACE_VERSION, NULL );
-		if ( pGameUI )
-		{
-			pGameUI->BonusMapChallengeObjectives( iBronze, iSilver, iGold );
-		}
-	}
-#endif
+	IBonusMapsAccessor *pAccessor = GetBonusMapsAccessor();
+	if ( pAccessor )
+		pAccessor->ChallengeObjectives( iBronze, iSilver, iGold );
 }

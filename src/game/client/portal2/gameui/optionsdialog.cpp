@@ -24,7 +24,6 @@
 #include "optionssubaudio.h"
 #include "optionssubvideo.h"
 #include "optionssubvoice.h"
-#include "optionssubmultiplayer.h"
 #include "optionssubdifficulty.h"
 #include "optionssubportal.h"
 #include "modinfo.h"
@@ -37,15 +36,27 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 // Purpose: Basic help dialog
 //-----------------------------------------------------------------------------
+extern bool UseLegacyGameUI();
+
 COptionsDialog::COptionsDialog(vgui::Panel *parent, OptionsDialogTabStyle iTabStyle) : PropertyDialog(parent, "OptionsDialog")
 {
-	SetProportional( true );
+	// portal2_src: with the classic GameUI ("gameui" "base") the dialog keeps the fixed Portal 1
+	// size (512x406, not scaled with the resolution) instead of the big proportional Portal 2 one
+	const bool bProportional = !UseLegacyGameUI();
+	SetProportional( bProportional );
 	SetDeleteSelfOnClose( true );
-	SetBounds( 
-		0, 
-		0, 
-		vgui::scheme()->GetProportionalScaledValueEx( GetScheme(), 512 ),
-		vgui::scheme()->GetProportionalScaledValueEx( GetScheme(), 415 ) );
+	if ( bProportional )
+	{
+		SetBounds( 
+			0, 
+			0, 
+			vgui::scheme()->GetProportionalScaledValueEx( GetScheme(), 512 ),
+			vgui::scheme()->GetProportionalScaledValueEx( GetScheme(), 415 ) );
+	}
+	else
+	{
+		SetBounds( 0, 0, 512, 406 );
+	}
 	SetSizeable( false );
 
 	// debug timing code, this function takes too long
@@ -78,12 +89,6 @@ COptionsDialog::COptionsDialog(vgui::Panel *parent, OptionsDialogTabStyle iTabSt
 			AddPage(new COptionsSubVoice(this), "#GameUI_Voice");
 		}
 
-		// add the multiplay page last, if we're combo single/multi or just multi
-		if ( (ModInfo().IsMultiplayerOnly() && !ModInfo().IsSinglePlayerOnly()) ||
-			 (!ModInfo().IsMultiplayerOnly() && !ModInfo().IsSinglePlayerOnly()) )
-		{
-			AddPage(new COptionsSubMultiplayer(this), "#GameUI_Multiplayer");
-		}
 	}
 	else if ( iTabStyle == OPTIONS_DIALOG_ONLY_BINDING_TABS )
 	{

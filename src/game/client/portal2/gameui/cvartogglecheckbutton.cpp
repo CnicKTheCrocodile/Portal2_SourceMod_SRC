@@ -54,9 +54,16 @@ void CCvarToggleCheckButton::Paint()
 
 	// Look up current value
 //	bool value = engine->pfnGetCvarFloat( m_pszCvarName ) > 0.0f ? true : false;
-	ConVarRef var( m_pszCvarName );
+	// bIgnoreMissing, a ConVar that does not exist in Portal 2 (e.g. m_filter) printed
+	// "ConVarRef ... doesn't point to an existing ConVar" every frame; the check box is disabled instead
+	ConVarRef var( m_pszCvarName, true );
 	if ( !var.IsValid() )
+	{
+		if ( IsEnabled() )
+			SetEnabled( false );
+		BaseClass::Paint();
 		return;
+	}
 	bool value = var.GetBool();
 	
 	if ( value != m_bStartValue )
@@ -75,8 +82,9 @@ void CCvarToggleCheckButton::ApplyChanges()
 
 	m_bStartValue = IsSelected();
 //	engine->Cvar_SetValue( m_pszCvarName, m_bStartValue ? 1.0f : 0.0f );
-	ConVarRef var( m_pszCvarName );
-	var.SetValue( m_bStartValue );
+	ConVarRef var( m_pszCvarName, true );
+	if ( var.IsValid() )
+		var.SetValue( m_bStartValue );
 }
 
 void CCvarToggleCheckButton::Reset()
@@ -86,7 +94,7 @@ void CCvarToggleCheckButton::Reset()
 	if ( !m_pszCvarName || !m_pszCvarName[ 0 ] ) 
 		return;
 
-	ConVarRef var( m_pszCvarName );
+	ConVarRef var( m_pszCvarName, true );
 	if ( !var.IsValid() )
 		return;
 	m_bStartValue = var.GetBool();

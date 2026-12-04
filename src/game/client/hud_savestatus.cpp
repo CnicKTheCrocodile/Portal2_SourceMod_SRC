@@ -12,6 +12,9 @@
 #include "vgui_controls/controls.h"
 #include "vgui_controls/editablepanel.h"
 #include "engineinterface.h"
+#include "vgui/isurface.h"
+#include "vgui/ischeme.h"
+#include "vgui/ilocalize.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -47,6 +50,7 @@ CHudSaveStatus::CHudSaveStatus( const char *pElementName ) :
 
 	m_bNeedsDraw = false;
 	m_bIsSteamProfileSave = false;
+	m_hLegacyFont = vgui::INVALID_FONT;
 }
 
 void CHudSaveStatus::ApplySchemeSettings( IScheme *pScheme )
@@ -75,7 +79,64 @@ void CHudSaveStatus::ApplySchemeSettings( IScheme *pScheme )
 
 	SetPaintBackgroundEnabled( false );
 
+	// classic GameUI: Portal 1 "Saved..." box instead of the Portal 2 spinner and labels
+	extern bool UseLegacyGameUI();
+	if ( UseLegacyGameUI() )
+	{
+		if ( m_pSavingIcon )
+			m_pSavingIcon->SetVisible( false );
+		if ( m_pSavingLabel )
+			m_pSavingLabel->SetAlpha( 0 );
+		if ( m_pSavedLabel )
+			m_pSavedLabel->SetAlpha( 0 );
+		vgui::HScheme hClientScheme = vgui::scheme()->GetScheme( "ClientScheme" );
+		vgui::IScheme *pClientScheme = vgui::scheme()->GetIScheme( hClientScheme );
+		m_hLegacyFont = pClientScheme ? pClientScheme->GetFont( "HudHintTextLarge", true ) : vgui::INVALID_FONT;
+		if ( m_hLegacyFont == vgui::INVALID_FONT && pClientScheme )
+			m_hLegacyFont = pClientScheme->GetFont( "Default", true );
+
+		// full screen so the box can sit in the middle of the screen
+		int nScreenWide, nScreenTall;
+		vgui::surface()->GetScreenSize( nScreenWide, nScreenTall );
+		SetBounds( 0, 0, nScreenWide, nScreenTall );
+	}
+
 	SetVisible( false );
+}
+
+//-----------------------------------------------------------------------------
+// Classic GameUI: Portal 1 style "Saved..." (dark translucent rounded box, grey text)
+//-----------------------------------------------------------------------------
+void CHudSaveStatus::Paint()
+{
+	extern bool UseLegacyGameUI();
+	if ( !UseLegacyGameUI() || m_hLegacyFont == vgui::INVALID_FONT )
+	{
+		BaseClass::Paint();
+		return;
+	}
+
+	// "#HL2_Saved" from the mod localization (resource/mod_portal2_<language>.txt)
+	const wchar_t *pwszText = g_pVGuiLocalize->Find( "#HL2_Saved" );;
+
+	int nScreenWide, nScreenTall;
+	vgui::surface()->GetScreenSize( nScreenWide, nScreenTall );
+
+	int nTextWide, nTextTall;
+	vgui::surface()->GetTextSize( m_hLegacyFont, pwszText, nTextWide, nTextTall );
+
+	int nPadX = YRES( 10 ), nPadY = YRES( 5 );
+	int nBoxWide = nTextWide + nPadX * 2;
+	int nBoxTall = nTextTall + nPadY * 2;
+	int x = ( nScreenWide - nBoxWide ) / 2;
+	int y = (int)( nScreenTall * 0.7f ) - nBoxTall / 2;
+
+	DrawBox( x, y, nBoxWide, nBoxTall, Color( 0, 0, 0, 96 ), 1.0f );
+
+	vgui::surface()->DrawSetTextFont( m_hLegacyFont );
+	vgui::surface()->DrawSetTextColor( 160, 160, 160, 255 );
+	vgui::surface()->DrawSetTextPos( x + nPadX, y + nPadY );
+	vgui::surface()->DrawPrintText( pwszText, V_wcslen( pwszText ) );
 }
 
 void CHudSaveStatus::SetSavingLabels( bool bIsGameSave )
@@ -119,7 +180,8 @@ bool CHudSaveStatus::ShouldDraw()
 
 	// notify on autosaves, except autosavedangerous
 	// autosavedangerous notifications are suppressed until marked safe, and might get discarded
-	if ( engine->IsSaveInProgress() && 
+	if ( engine->IsInGame() && !engine->IsDrawingLoadingImage() &&
+		engine->IsSaveInProgress() && 
 		!engine->IsAutoSaveDangerousInProgress() && 
 		!( IsPC() && engine->IsAutoSaveInProgress() ) ) 
 	{
@@ -207,6 +269,18 @@ bool CHudSaveStatus::ShouldDraw()
 	// respect the hud request to hide (likely a pause)
 	if ( !CHudElement::ShouldDraw() )
 	{
+		// classic GameUI: a save made from the menu happens while the HUD is hidden, keep
+		// the "Saving..." / "Saved" timers waiting so they show once the menu is closed
+		extern bool UseLegacyGameUI();
+		if ( UseLegacyGameUI() )
+		{
+			if ( m_flSaveStartedTime )
+				m_flSaveStartedTime = Plat_FloatTime();
+			if ( m_flFadeOutTime )
+				m_flFadeOutTime = Plat_FloatTime();
+			return false;
+		}
+
 		bNeedsDraw = false;
 		if ( !m_bNeedsDraw && m_flFadeOutTime )
 		{
@@ -247,6 +321,17 @@ void CHudSaveStatus::OnThink()
 		flFade = RemapValClamped( Plat_FloatTime(), m_flFadeOutTime, m_flFadeOutTime + FADE_OUT_TIME, 1.0f, 0.0f );
 	}
 	SetAlpha( flFade * 255.0f );
+}
+
+//-----------------------------------------------------------------------------
+// A new level (loading a save, changelevel): forget any save message still waiting
+//-----------------------------------------------------------------------------
+void CHudSaveStatus::LevelInit()
+{
+	m_flSaveStartedTime = 0;
+	m_flFadeOutTime = 0;
+	m_bNeedsDraw = false;
+	SetAlpha( 0 );
 }
 
 void CHudSaveStatus::SaveStarted()

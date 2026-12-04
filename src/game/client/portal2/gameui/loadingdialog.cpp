@@ -8,6 +8,7 @@
 
 #include "loadingdialog.h"
 #include "engineinterface.h"
+#include "inetchannelinfo.h"
 #include "igameuifuncs.h"
 
 #include <vgui/iinput.h>
@@ -156,6 +157,34 @@ void CLoadingDialog::PaintBackground()
 //-----------------------------------------------------------------------------
 // Purpose: sets up dialog layout
 //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+// Solo game: the mod also has coop, but a single player map runs a local server with one slot.
+// Like Portal 1, no server texts and no VAC banner then.
+//-----------------------------------------------------------------------------
+static bool IsSinglePlayerLoad()
+{
+	if ( ModInfo().IsSinglePlayerOnly() )
+		return true;
+
+	// the map being loaded decides (GetMaxClients still reports the previous server, e.g. the
+	// menu background map): Portal 2 coop maps are mp_*, a local map is a solo game
+	// "connect <address>": the client talks to a remote server (not the loopback channel)
+	INetChannelInfo *pNetChannel = engine->GetNetChannelInfo();
+	if ( pNetChannel && !pNetChannel->IsLoopback() )
+		return false;
+
+	extern char g_szLegacyLoadingLevel[MAX_PATH];
+	if ( g_szLegacyLoadingLevel[0] )
+	{
+		char szBase[MAX_PATH];
+		V_FileBase( g_szLegacyLoadingLevel, szBase, sizeof( szBase ) );
+		if ( !V_strnicmp( szBase, "mp_", 3 ) )
+			return false;
+		return true;
+	}
+	return engine->GetMaxClients() <= 1;
+}
+
 void CLoadingDialog::SetupControlSettings( bool bForceShowProgressText )
 {
 	m_bShowingVACInfo = false;
@@ -169,8 +198,11 @@ void CLoadingDialog::SetupControlSettings( bool bForceShowProgressText )
 	}
 #endif
 
-	if ( ModInfo().IsSinglePlayerOnly() && !bForceShowProgressText )
+	// solo: always the Portal 1 layout (no text, no Cancel), even when the engine asks for texts
+	m_bLayoutSinglePlayer = IsSinglePlayerLoad();
+	if ( m_bLayoutSinglePlayer )
 	{
+		// Portal 1 solo: "LOADING..." + progress bar only, no status text
 		LoadControlSettings("Resource/LoadingDialogNoBannerSingle.res");
 	}
 	else if ( gameuifuncs->IsConnectedToVACSecureServer() )
@@ -182,6 +214,22 @@ void CLoadingDialog::SetupControlSettings( bool bForceShowProgressText )
 	{
 		LoadControlSettings("Resource/LoadingDialogNoBanner.res");
 	}
+
+	// multiplayer: reloading the layout must not hide a status text that is already shown
+	KeepMultiplayerInfoText();
+}
+
+//-----------------------------------------------------------------------------
+// Multiplayer load: the status text stays visible as long as it holds something
+//-----------------------------------------------------------------------------
+void CLoadingDialog::KeepMultiplayerInfoText()
+{
+	if ( m_bConsoleStyle || IsSinglePlayerLoad() || !m_pInfoLabel )
+		return;
+	wchar_t wszText[8];
+	m_pInfoLabel->GetText( wszText, sizeof( wszText ) );
+	if ( wszText[0] )
+		m_pInfoLabel->SetVisible( true );
 }
 
 //-----------------------------------------------------------------------------
@@ -200,9 +248,13 @@ void CLoadingDialog::Open()
 	if ( !m_bConsoleStyle )
 	{
 		m_pProgress->SetVisible( true );
-		if ( !ModInfo().IsSinglePlayerOnly() )
+		if ( !ModInfo().IsSinglePlayerOnly() && !IsSinglePlayerLoad() )
 		{
 			m_pInfoLabel->SetVisible( true );
+		}
+		else
+		{
+			m_pInfoLabel->SetVisible( false ); // Portal 1 solo: no status text
 		}
 		m_pInfoLabel->SetText("");
 		
@@ -380,7 +432,29 @@ void CLoadingDialog::SetStatusText(const char *statusText)
 		return;
 	}
 
+	// the kind of game can become known during the load ("connect": the remote channel
+	// opens after the dialog): switch the layout then
+	if ( IsSinglePlayerLoad() != m_bLayoutSinglePlayer )
+		SetupControlSettings( false );
+
+	if ( m_bLayoutSinglePlayer )
+	{
+		// Portal 1 solo: no status text under / over the progress bar
+		m_pInfoLabel->SetText( "" );
+		m_pInfoLabel->SetVisible( false );
+		return;
+	}
+
+	// multiplayer: the engine sends empty texts between two steps, keep the last information
+	// instead of blinking (the next real text replaces it)
+	if ( !statusText || !statusText[0] )
+	{
+		KeepMultiplayerInfoText();
+		return;
+	}
+
 	m_pInfoLabel->SetText(statusText);
+	KeepMultiplayerInfoText();
 }
 
 //-----------------------------------------------------------------------------
@@ -397,7 +471,9 @@ bool CLoadingDialog::SetShowProgressText( bool show )
 	if ( bret != show )
 	{
 		SetupControlSettings( show );
-		m_pInfoLabel->SetVisible( show );
+		m_pInfoLabel->SetVisible( show && !m_bLayoutSinglePlayer ); // solo: never any text
+		if ( !show )
+			KeepMultiplayerInfoText(); // multiplayer: keep a text with information
 	}
 	return bret;
 }
@@ -514,7 +590,7 @@ bool CLoadingDialog::SetProgressPoint( float fraction )
 		return IsGameConsole();
 	}
 
-	if ( !m_bShowingVACInfo && gameuifuncs->IsConnectedToVACSecureServer() )
+	if ( !m_bShowingVACInfo && !IsSinglePlayerLoad() && gameuifuncs->IsConnectedToVACSecureServer() )
 	{
 		SetupControlSettings( false );
 	}

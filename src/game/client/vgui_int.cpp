@@ -23,6 +23,8 @@
 #include <keyvalues.h>
 #include "filesystem.h"
 #include "matsys_controls/matsyscontrols.h"
+#include "materialsystem/itexture.h"
+#include "materialsystem/imaterialsystem.h"
 
 #ifdef _PS3
 #include "ps3/ps3_core.h"
@@ -43,6 +45,11 @@ vgui::IInputInternal *g_InputInternal = NULL;
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+// Set by the classic GameUI during a level change started from inside a level (changelevel /
+// level transition): shows the "LOADING" disc in the middle of the screen.
+bool g_bShowLevelTransitionLoading = false;
+char g_szLevelTransitionTarget[MAX_PATH] = ""; // map loaded by the current changelevel
 
 
 bool IsWidescreen( void );
@@ -440,6 +447,112 @@ bool VGui_Startup( CreateInterfaceFn appSystemFactory )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+// Classic GameUI changelevel: the Portal 2 engine clears the screen during a load, so the last
+// game frame is copied to _rt_FullFrameFB when the load starts and drawn full screen behind the
+// "LOADING" disc (Portal 1 keeps the frozen frame).
+//-----------------------------------------------------------------------------
+class CTransitionFreezeFramePanel : public vgui::Panel
+{
+	DECLARE_CLASS_SIMPLE( CTransitionFreezeFramePanel, vgui::Panel );
+public:
+	CTransitionFreezeFramePanel( vgui::VPANEL parent ) : BaseClass( NULL, "TransitionFreezeFrame" )
+	{
+		SetParent( parent );
+		SetPaintBackgroundEnabled( false );
+		SetPaintBorderEnabled( false );
+		SetMouseInputEnabled( false );
+		SetKeyBoardInputEnabled( false );
+		SetVisible( false );
+		SetZPos( -100 ); // always below the "LOADING" disc
+		m_nTextureID = -1;
+	}
+
+	virtual void Paint()
+	{
+		if ( m_nTextureID == -1 )
+		{
+			m_nTextureID = vgui::surface()->CreateNewTextureID();
+			vgui::surface()->DrawSetTextureFile( m_nTextureID, "console/rt_background", false, false );
+		}
+		int wide, tall;
+		GetSize( wide, tall );
+		vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+		vgui::surface()->DrawSetTexture( m_nTextureID );
+		vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+	}
+
+private:
+	int m_nTextureID;
+};
+
+static CTransitionFreezeFramePanel *s_pTransitionFreezeFrame = NULL;
+
+//-----------------------------------------------------------------------------
+// Copies the finished game frame to _rt_FullFrameFB (classic GameUI only), called at the end of
+// every rendered view so that the last frame is available when a changelevel starts.
+//-----------------------------------------------------------------------------
+void VGui_CaptureTransitionFrame()
+{
+	extern bool UseLegacyGameUI();
+	extern bool g_bShowLevelTransitionLoading;
+	if ( !UseLegacyGameUI() || !engine->IsInGame() || engine->IsDrawingLoadingImage() )
+		return;
+
+	if ( g_bShowLevelTransitionLoading )
+	{
+		// the old map can still draw frames during the load (Portal 2 does not use the engine
+		// loading image here): wait until the map being drawn is the new one
+		char szCurrent[MAX_PATH], szTarget[MAX_PATH];
+		V_FileBase( engine->GetLevelName(), szCurrent, sizeof( szCurrent ) );
+		V_FileBase( g_szLevelTransitionTarget, szTarget, sizeof( szTarget ) );
+		if ( szTarget[0] && V_stricmp( szCurrent, szTarget ) )
+			return;
+
+		// first frame of the new map drawn: remove "LOADING" and the frozen frame now, never before
+		// (a changelevel is several load steps, ending earlier leaves a black screen)
+		extern void EndLevelTransitionLoading();
+		EndLevelTransitionLoading();
+		return;
+	}
+
+	static ITexture *s_pRT = NULL;
+	if ( !s_pRT )
+	{
+		s_pRT = materials->FindTexture( "_rt_FullFrameFB", TEXTURE_GROUP_RENDER_TARGET );
+		if ( s_pRT && s_pRT->IsError() )
+			s_pRT = NULL;
+	}
+	if ( s_pRT )
+	{
+		CMatRenderContextPtr pRenderContext( materials );
+		pRenderContext->CopyRenderTargetToTextureEx( s_pRT, 0, NULL, NULL );
+	}
+}
+
+void VGui_ShowTransitionFreezeFrame( bool bShow )
+{
+	if ( !s_pTransitionFreezeFrame )
+		return;
+
+	if ( bShow )
+	{
+		// the last game frame is already in _rt_FullFrameFB (VGui_CaptureTransitionFrame, every
+		// rendered frame): when the load starts the screen has already been cleared
+		int wide, tall;
+		vgui::surface()->GetScreenSize( wide, tall );
+		s_pTransitionFreezeFrame->SetBounds( 0, 0, wide, tall );
+	}
+	s_pTransitionFreezeFrame->SetVisible( bShow );
+
+	// during a load the engine only paints the GameUI panels (the console stays, the client
+	// tools panels do not): move the frozen frame and "LOADING" under the GameUI panel meanwhile
+	vgui::VPANEL parent = enginevgui->GetPanel( bShow ? PANEL_GAMEUIDLL : PANEL_CLIENTDLL_TOOLS );
+	s_pTransitionFreezeFrame->SetParent( parent );
+	if ( loadingdisc )
+		loadingdisc->SetLoadingParent( parent );
+}
+
 void VGui_CreateGlobalPanels( void )
 {
 	VPANEL gameToolParent = enginevgui->GetPanel( PANEL_CLIENTDLL_TOOLS );
@@ -454,6 +567,7 @@ void VGui_CreateGlobalPanels( void )
 		VPANEL root = VGui_GetClientDLLRootPanel();
 		GetCenterPrint()->Create( root );
 	}
+	s_pTransitionFreezeFrame = new CTransitionFreezeFramePanel( gameToolParent ); // below the loading disc
 	loadingdisc->Create( gameToolParent );
 	messagechars->Create( gameToolParent );
 
@@ -535,7 +649,8 @@ void VGui_PreRender()
 #if !defined( PORTAL2 )
 	if ( IsPC() )
 	{
-		loadingdisc->SetLoadingVisible( engine->IsDrawingLoadingImage() && !engine->IsPlayingDemo() );
+		extern bool g_bShowLevelTransitionLoading;
+		loadingdisc->SetLoadingVisible( ( engine->IsDrawingLoadingImage() || g_bShowLevelTransitionLoading ) && !engine->IsPlayingDemo() );
 		loadingdisc->SetPausedVisible( !enginevgui->IsGameUIVisible() && cl_showpausedimage.GetBool() && engine->IsPaused() && !engine->IsTakingScreenshot() && !engine->IsPlayingDemo() );
 	}
 #endif

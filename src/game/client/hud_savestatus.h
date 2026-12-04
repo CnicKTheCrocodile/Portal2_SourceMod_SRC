@@ -38,6 +38,8 @@ protected:
 	virtual void	ApplySchemeSettings( vgui::IScheme *pScheme );
 	virtual bool	ShouldDraw();
 	virtual void	OnThink();
+	virtual void	Paint();
+	virtual void	LevelInit();
 
 private:
 	void			SetSavingLabels( bool bIsGameSave );
@@ -52,6 +54,7 @@ private:
 
 	bool				m_bNeedsDraw;
 	bool				m_bIsSteamProfileSave;
+	vgui::HFont			m_hLegacyFont;		// classic GameUI "Saved..." font
 };
 
 #endif // HUD_SAVESTATUS_H

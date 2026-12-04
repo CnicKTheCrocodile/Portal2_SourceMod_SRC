@@ -50,6 +50,7 @@
 #include "tier1/keyvalues.h"
 #include "vgui/ilocalize.h"
 #include "vgui/ipanel.h"
+#include "iloadingdisc.h"
 #include "vgui/ischeme.h"
 #include "vgui/ivgui.h"
 #include "vgui/isystem.h"
@@ -159,9 +160,226 @@ CGameUI &GameUI()
 // Purpose: hack function to give the module loader access to the main panel handle
 //			only used in VguiSystemModuleLoader
 //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+// portal2_src: gameinfo.txt "gameui" "base" -> classic Source menu (CLegacyBasePanel)
+// instead of the Portal 2 menu. The Portal 2 menu is still created (other client
+// code uses it) but stays hidden and inactive.
+//-----------------------------------------------------------------------------
+#include "basepanel.h"
+
+static vgui::Panel *g_pCursorKeeper = NULL;
+static bool s_bTransitionLoadingDrawn = false; // changelevel "LOADING" already drawn once
+static bool s_bWasPlayingLevel = false;
+extern bool g_bShowLevelTransitionLoading;
+//-----------------------------------------------------------------------------
+// Classic GameUI: like Portal 1 / HL2, the main menu runs the background map that matches the
+// background picked by the engine from scripts/chapterbackgrounds.txt (portal2_product_1 ->
+// maps/portal2_product_1.bsp). Done once, at startup (not after a disconnect).
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+// Classic GameUI menu background, like HL2 / Portal 1: scripts/chapterbackgrounds.txt lists
+// "<chapter>" "<background>", one entry is picked at random among the chapters unlocked
+// (sv_unlockedchapters), once per session. Image console/<background>, map
+// maps/<background>.bsp.
+//-----------------------------------------------------------------------------
+void GetLegacyMenuBackgroundName( char *pszOut, int nOutSize )
+{
+	// picked once per session so the image and the background map always match
+	static bool s_bPicked = false;
+	static char s_szPicked[MAX_PATH] = "";
+	if ( s_bPicked )
+	{
+		V_strncpy( pszOut, s_szPicked, nOutSize );
+		return;
+	}
+
+	ConVarRef sv_unlockedchapters( "sv_unlockedchapters", true );
+	int nUnlocked = sv_unlockedchapters.IsValid() ? sv_unlockedchapters.GetInt() : 1;
+	if ( nUnlocked < 1 )
+		nUnlocked = 1;
+
+	// random entry among the chapters unlocked (chapter number <= sv_unlockedchapters)
+	CUtlVector< CUtlString > candidates;
+	KeyValues *pKV = new KeyValues( "chapters" );
+	if ( pKV->LoadFromFile( g_pFullFileSystem, "scripts/chapterbackgrounds.txt", "GAME" ) )
+	{
+		const char *pszFirst = NULL;
+		for ( KeyValues *pSub = pKV->GetFirstSubKey(); pSub; pSub = pSub->GetNextKey() )
+		{
+			const char *pszName = pSub->GetString();
+			if ( !pszName[0] )
+				continue;
+			if ( !pszFirst )
+				pszFirst = pszName;
+			if ( atoi( pSub->GetName() ) <= nUnlocked )
+				candidates.AddToTail( CUtlString( pszName ) );
+		}
+		if ( !candidates.Count() && pszFirst )
+			candidates.AddToTail( CUtlString( pszFirst ) );
+	}
+	pKV->deleteThis();
+
+	if ( candidates.Count() )
+		V_strncpy( s_szPicked, candidates[ RandomInt( 0, candidates.Count() - 1 ) ].Get(), sizeof( s_szPicked ) );
+	else
+		engine->GetMainMenuBackgroundName( s_szPicked, sizeof( s_szPicked ) ); // no chapterbackgrounds.txt
+
+	s_bPicked = true;
+	V_strncpy( pszOut, s_szPicked, nOutSize );
+}
+
+static bool s_bLoadingBackgroundMap = false; // classic GameUI: the menu background map is loading
+
+// true if levelName is the main menu background map (portal2_product_1, ...)
+static bool IsMenuBackgroundLevel( const char *levelName )
+{
+	char szBackground[MAX_PATH], szLevel[MAX_PATH];
+	szBackground[0] = 0;
+	GetLegacyMenuBackgroundName( szBackground, sizeof( szBackground ) );
+	V_FileBase( levelName ? levelName : "", szLevel, sizeof( szLevel ) );
+	return szBackground[0] && !V_stricmp( szBackground, szLevel );
+}
+
+char g_szLegacyLoadingLevel[MAX_PATH] = ""; // map passed to OnLevelLoadingStarted (loadingdialog.cpp)
+static float s_flBackgroundMapLaunchTime = -1.0f; // when map_background was sent
+
+// -console / -nostartupmenu: no menu background map at startup (Source 2013 behaviour)
+bool NoStartupBackgroundMap()
+{
+	return CommandLine()->FindParm( "-console" ) || CommandLine()->FindParm( "-nostartupmenu" );
+}
+
+// true if a maps/<background>.bsp exists for the menu background
+static bool MenuBackgroundMapExists()
+{
+	char szBackground[MAX_PATH], szMapFile[MAX_PATH];
+	szBackground[0] = 0;
+	GetLegacyMenuBackgroundName( szBackground, sizeof( szBackground ) );
+	if ( !szBackground[0] )
+		return false;
+	V_snprintf( szMapFile, sizeof( szMapFile ), "maps/%s.bsp", szBackground );
+	return g_pFullFileSystem->FileExists( szMapFile, "GAME" );
+}
+
+//-----------------------------------------------------------------------------
+// Classic GameUI: true while the main menu must stay hidden because its background map exists
+// but is not running yet (startup, loading). Without a background .bsp the menu shows at once.
+//-----------------------------------------------------------------------------
+static bool s_bStartupBackgroundDone = false; // the startup background map is running (or never will)
+
+bool LegacyMenuWaitingForBackgroundMap()
+{
+	extern bool UseLegacyGameUI();
+	if ( !UseLegacyGameUI() || s_bStartupBackgroundDone )
+		return false;
+	if ( engine->IsLevelMainMenuBackground() || ( engine->IsInGame() && !engine->IsLevelMainMenuBackground() ) )
+	{
+		// only the startup background is waited for: after a disconnect the menu shows at once
+		s_bStartupBackgroundDone = true;
+		return false;
+	}
+	if ( engine->IsInGame() && !engine->IsLevelMainMenuBackground() )
+		return false; // playing a real map: pause menu
+	if ( !MenuBackgroundMapExists() || NoStartupBackgroundMap() )
+	{
+		s_bStartupBackgroundDone = true; // no background map will be started: show the menu now
+		return false;
+	}
+	// the background map failed to start: do not keep the menu hidden forever
+	if ( s_flBackgroundMapLaunchTime >= 0.0f && !engine->IsConnected() && !engine->IsDrawingLoadingImage() &&
+		 Plat_FloatTime() - s_flBackgroundMapLaunchTime > 5.0f )
+	{
+		s_bStartupBackgroundDone = true;
+		return false;
+	}
+	return true;
+}
+
+static void LegacyUpdateBackgroundMap()
+{
+	static int s_nFrames = 0;
+	static bool s_bStartupDone = false;
+
+	bool bConnected = engine->IsConnected() || engine->IsDrawingLoadingImage() || engine->IsInGame();
+	bool bLaunch = false;
+	if ( !s_bStartupDone )
+	{
+		if ( bConnected || CommandLine()->FindParm( "+map" ) || CommandLine()->FindParm( "+map_background" ) ||
+			 CommandLine()->FindParm( "+load" ) || CommandLine()->FindParm( "+connect" ) ||
+			 NoStartupBackgroundMap() ) // -console: no background map, like Source 2013
+		{
+			s_bStartupDone = true; // the command line starts something else
+		}
+		else if ( ++s_nFrames > 2 )
+		{
+			s_bStartupDone = true;
+			bLaunch = true;
+		}
+	}
+
+	if ( !bLaunch )
+		return;
+
+	char szBackground[MAX_PATH];
+	szBackground[0] = 0;
+	GetLegacyMenuBackgroundName( szBackground, sizeof( szBackground ) );
+	if ( !szBackground[0] )
+		return;
+
+	char szMapFile[MAX_PATH];
+	V_snprintf( szMapFile, sizeof( szMapFile ), "maps/%s.bsp", szBackground );
+	if ( !g_pFullFileSystem->FileExists( szMapFile, "GAME" ) )
+		return; // no map with that name: keep the static background image
+
+	char szCmd[MAX_PATH + 32];
+	V_snprintf( szCmd, sizeof( szCmd ), "map_background %s\n", szBackground );
+	s_flBackgroundMapLaunchTime = Plat_FloatTime();
+	engine->ClientCmd_Unrestricted( szCmd );
+}
+
+void EndLevelTransitionLoading()
+{
+	extern ILoadingDisc *loadingdisc;
+	extern void VGui_ShowTransitionFreezeFrame( bool bShow );
+	g_bShowLevelTransitionLoading = false;
+	if ( loadingdisc )
+		loadingdisc->SetLoadingVisible( false );
+	VGui_ShowTransitionFreezeFrame( false );
+} // classic GameUI: in a level with the menu closed (last frame)
+extern bool g_bShowLevelTransitionLoading; // portal2_src: see CGameUI::Initialize
+
+bool UseLegacyGameUI()
+{
+	static int s_nLegacy = -1;
+	if ( s_nLegacy < 0 )
+	{
+		s_nLegacy = 0;
+		KeyValues *pGameInfo = new KeyValues( "GameInfo" );
+		if ( g_pFullFileSystem && pGameInfo->LoadFromFile( g_pFullFileSystem, "gameinfo.txt", "MOD" ) )
+		{
+			const char *pszUI = pGameInfo->GetString( "gameui", "portal2" );
+			s_nLegacy = ( !V_stricmp( pszUI, "base" ) || !V_stricmp( pszUI, "legacy" ) ) ? 1 : 0;
+		}
+		pGameInfo->deleteThis();
+		if ( s_nLegacy )
+		{
+			Msg( "GameUI: classic Source menu (\"gameui\" \"base\" in gameinfo.txt)\n" );
+		}
+	}
+	return s_nLegacy != 0;
+}
+
+// The panel that is actually shown (legacy menu or Portal 2 menu)
+static vgui::Panel &ActiveUIPanel()
+{
+	if ( UseLegacyGameUI() )
+		return *LegacyBasePanelSingleton();
+	return GetUiBaseModPanelClass();
+}
+
 vgui::VPANEL GetGameUIBasePanel()
 {
-	return GetUiBaseModPanelClass().GetVPanel();
+	return ActiveUIPanel().GetVPanel();
 }
 
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CGameUI, IGameUI, GAMEUI_INTERFACE_VERSION, g_GameUI);
@@ -237,6 +455,17 @@ void CGameUI::Initialize( CreateInterfaceFn factory )
 	// load localization file for kb_act.lst
 	g_pVGuiLocalize->AddFile( "Resource/valve_%language%.txt", "GAME", true );
 
+	// mod localization (resource/<moddir>_<language>.txt, e.g. mod_portal2_english.txt):
+	// english first so a missing language file still gives the english strings
+	{
+		char szModDir[MAX_PATH], szFile[MAX_PATH];
+		V_FileBase( engine->GetGameDirectory(), szModDir, sizeof( szModDir ) );
+		V_snprintf( szFile, sizeof( szFile ), "Resource/%s_english.txt", szModDir );
+		g_pVGuiLocalize->AddFile( szFile, "GAME", true );
+		V_snprintf( szFile, sizeof( szFile ), "Resource/%s_%%language%%.txt", szModDir );
+		g_pVGuiLocalize->AddFile( szFile, "GAME", true );
+	}
+
 	bool bFailed = false;
 	enginevguifuncs = (IEngineVGui *)factory( VENGINE_VGUI_VERSION, NULL );
 	enginesurfacefuncs = (vgui::ISurface *)factory(VGUI_SURFACE_INTERFACE_VERSION, NULL);
@@ -272,11 +501,61 @@ void CGameUI::Initialize( CreateInterfaceFn factory )
 	factoryBasePanel.SetVisible( true );
 
 	factoryBasePanel.SetMouseInputEnabled( IsPC() );
+
+	// portal2_src: classic Source menu
+	if ( UseLegacyGameUI() )
+	{
+		factoryBasePanel.SetVisible( false );
+		factoryBasePanel.SetMouseInputEnabled( false );
+
+		CLegacyBasePanel *pLegacy = LegacyBasePanelSingleton();
+		pLegacy->SetBounds( 0, 0, 640, 480 );
+		pLegacy->SetPaintBorderEnabled( false );
+		pLegacy->SetPaintBackgroundEnabled( true );
+		pLegacy->SetPaintEnabled( true );
+		pLegacy->SetVisible( true );
+		pLegacy->SetMouseInputEnabled( IsPC() );
+	}
 	// factoryBasePanel.SetKeyBoardInputEnabled( IsPC() );
 	factoryBasePanel.SetKeyBoardInputEnabled( true );
 
 	vgui::VPANEL rootpanel = enginevguifuncs->GetPanel( PANEL_GAMEUIDLL );
-	factoryBasePanel.SetParent( rootpanel );
+	if ( UseLegacyGameUI() )
+	{
+		// portal2_src: keep the Portal 2 panel (still needed by client code) under a permanently
+		// hidden holder so that it and its windows can never show up or take the mouse
+		vgui::Panel *pHiddenHolder = new vgui::Panel( NULL, "HiddenPortal2GameUI" );
+		pHiddenHolder->SetParent( rootpanel );
+		pHiddenHolder->SetVisible( false );
+		pHiddenHolder->SetMouseInputEnabled( false );
+		pHiddenHolder->SetKeyBoardInputEnabled( false );
+		factoryBasePanel.SetParent( pHiddenHolder );
+
+		LegacyBasePanelSingleton()->SetParent( rootpanel ); // classic Source menu
+
+		// portal2_src: the Portal 2 surface shows the cursor only while a visible *popup* accepts
+		// mouse input (the Portal 2 menu windows are popups, the classic menu panel is not).
+		// A 1x1 invisible popup child of the classic menu keeps the cursor while the menu is shown.
+		// It covers the whole screen behind every other popup, so that the background area has a
+		// panel with an arrow cursor under the mouse (the cursor flickered over the background).
+		vgui::Panel *pCursorKeeper = new vgui::Panel( NULL, "CursorKeeper" );
+		g_pCursorKeeper = pCursorKeeper;
+		pCursorKeeper->SetParent( LegacyBasePanelSingleton() );
+		pCursorKeeper->SetBounds( 0, 0, 1, 1 );
+		pCursorKeeper->SetPaintEnabled( false );
+		pCursorKeeper->SetPaintBackgroundEnabled( false );
+		pCursorKeeper->SetPaintBorderEnabled( false );
+		pCursorKeeper->MakePopup( false, false );
+		pCursorKeeper->SetMouseInputEnabled( true );
+		pCursorKeeper->SetKeyBoardInputEnabled( false );
+		pCursorKeeper->SetCursor( vgui::dc_arrow );
+		pCursorKeeper->SetVisible( true );
+		vgui::surface()->MovePopupToBack( pCursorKeeper->GetVPanel() );
+	}
+	else
+	{
+		factoryBasePanel.SetParent( rootpanel );
+	}
 }
 
 void CGameUI::PostInit()
@@ -338,6 +617,31 @@ int __stdcall SendShutdownMsgFunc(WHANDLE hwnd, int lparam)
 //-----------------------------------------------------------------------------
 // Purpose: Searches for GameStartup*.mp3 files in the sound/ui folder and plays one
 //-----------------------------------------------------------------------------
+static int s_nStartupMusicGUID = 0; // classic GameUI startup music (sound/ui/gamestartup*)
+
+//-----------------------------------------------------------------------------
+// Startup music: follow snd_musicvolume while it plays, stop it when a real map starts
+//-----------------------------------------------------------------------------
+static void UpdateStartupMusic()
+{
+	if ( !s_nStartupMusicGUID )
+		return;
+	if ( !enginesound->IsSoundStillPlaying( s_nStartupMusicGUID ) )
+	{
+		s_nStartupMusicGUID = 0;
+		return;
+	}
+	if ( engine->IsInGame() && !engine->IsLevelMainMenuBackground() )
+	{
+		enginesound->StopSoundByGuid( s_nStartupMusicGUID, true );
+		s_nStartupMusicGUID = 0;
+		return;
+	}
+	static ConVarRef snd_musicvolume( "snd_musicvolume" );
+	if ( snd_musicvolume.IsValid() )
+		enginesound->SetVolumeByGuid( s_nStartupMusicGUID, snd_musicvolume.GetFloat() );
+}
+
 void CGameUI::PlayGameStartupSound()
 {
 #if defined( LEFT4DEAD )
@@ -356,10 +660,10 @@ void CGameUI::PlayGameStartupSound()
 	CUtlVector<char *> fileNames;
 
 	char path[ 512 ];
-	Q_snprintf( path, sizeof( path ), "sound/ui/gamestartup*.mp3" );
+	Q_snprintf( path, sizeof( path ), "sound/ui/gamestartup*.*" ); // .mp3 or .wav
 	Q_FixSlashes( path );
 
-	char const *fn = g_pFullFileSystem->FindFirstEx( path, "MOD", &fh );
+	char const *fn = g_pFullFileSystem->FindFirstEx( path, "GAME", &fh );
 	if ( fn )
 	{
 		do
@@ -367,7 +671,7 @@ void CGameUI::PlayGameStartupSound()
 			char ext[ 10 ];
 			Q_ExtractFileExtension( fn, ext, sizeof( ext ) );
 
-			if ( !Q_stricmp( ext, "mp3" ) )
+			if ( !Q_stricmp( ext, "mp3" ) || !Q_stricmp( ext, "wav" ) )
 			{
 				char temp[ 512 ];
 				Q_snprintf( temp, sizeof( temp ), "ui/%s", fn );
@@ -386,6 +690,35 @@ void CGameUI::PlayGameStartupSound()
 		g_pFullFileSystem->FindClose( fh );
 	}
 
+	// FindFirst does not list the files packed in a .vpk (pak01_dir.vpk): look for the usual
+	// names directly, FileExists does see the .vpk content
+	if ( !fileNames.Count() )
+	{
+		static const char *s_pszExts[] = { "mp3", "wav" };
+		for ( int i = 0; i <= 20; ++i )
+		{
+			for ( int e = 0; e < ARRAYSIZE( s_pszExts ); ++e )
+			{
+				char temp[ 512 ];
+				if ( i == 0 )
+					Q_snprintf( temp, sizeof( temp ), "ui/gamestartup.%s", s_pszExts[e] );
+				else
+					Q_snprintf( temp, sizeof( temp ), "ui/gamestartup%d.%s", i, s_pszExts[e] );
+				char full[ 512 ];
+				Q_snprintf( full, sizeof( full ), "sound/%s", temp );
+				if ( g_pFullFileSystem->FileExists( full, "GAME" ) )
+				{
+					char *found = new char[ strlen( temp ) + 1 ];
+					Q_strncpy( found, temp, strlen( temp ) + 1 );
+					fileNames.AddToTail( found );
+				}
+			}
+		}
+	}
+
+	if ( !fileNames.Count() )
+		DevMsg( "Startup music: no sound/ui/gamestartup*.mp3 or .wav found\n" );
+
 	// did we find any?
 	if ( fileNames.Count() > 0 )
 	{
@@ -395,10 +728,15 @@ void CGameUI::PlayGameStartupSound()
 		{
 			char found[ 512 ];
 
-			// escape chars "*#" make it stream, and be affected by snd_musicvolume
-			Q_snprintf( found, sizeof( found ), "play *#%s", fileNames[index] );
+			// played as music, like the Portal 2 menu music: streamed ("*#"), volume follows
+			// snd_musicvolume (kept up to date in RunFrame)
+			Q_snprintf( found, sizeof( found ), "*#%s", fileNames[index] );
 
-			engine->ClientCmd_Unrestricted( found );
+			DevMsg( "Startup music: %s\n", fileNames[index] );
+			enginesound->PrecacheSound( found, true, true );
+			static ConVarRef snd_musicvolume( "snd_musicvolume" );
+			float flVolume = snd_musicvolume.IsValid() ? snd_musicvolume.GetFloat() : 1.0f;
+			s_nStartupMusicGUID = enginesound->EmitAmbientSound( found, flVolume );
 		}
 
 		fileNames.PurgeAndDeleteElements();
@@ -579,12 +917,30 @@ void CGameUI::OnGameUIActivated()
 		SetGameUIActiveSplitScreenPlayerSlot( engine->GetActiveSplitScreenPlayerSlot() );
 	}
 
+	// portal2_src: with the classic GameUI only the scripted voices (VO / choreo) are paused,
+	// music and other game sounds keep playing. The engine pauses every sound unless
+	// snd_pause_all is 0 (engine ConVar, looked up at runtime).
+	if ( UseLegacyGameUI() )
+	{
+		static bool s_bWarned = false;
+		ConVarRef snd_pause_all( "snd_pause_all", true );
+		if ( snd_pause_all.IsValid() )
+		{
+			snd_pause_all.SetValue( 0 );
+		}
+		else if ( !s_bWarned )
+		{
+			s_bWarned = true;
+			Warning( "GameUI: snd_pause_all not found, all sounds will be paused with the menu\n" );
+		}
+	}
+
 	// pause the server in case it is pausable
 	engine->ClientCmd_Unrestricted( "setpause nomsg" );
 
 	SetSavedThisMenuSession( false );
 
-	UI_BASEMOD_PANEL_CLASS &ui = GetUiBaseModPanelClass();
+	vgui::Panel &ui = ActiveUIPanel(); // portal2_src
 	bool bNeedActivation = true;
 	if ( ui.IsVisible() )
 	{
@@ -596,7 +952,14 @@ void CGameUI::OnGameUIActivated()
 	}
 	if ( bNeedActivation )
 	{
-		GetUiBaseModPanelClass().OnGameUIActivated();
+		if ( UseLegacyGameUI() )
+		{
+			if ( !g_bShowLevelTransitionLoading ) // changelevel: keep the frozen frame + "LOADING", no menu
+				LegacyBasePanel()->SetVisible( true );
+			LegacyBasePanel()->OnGameUIActivated();
+		}
+		else
+			GetUiBaseModPanelClass().OnGameUIActivated();
 	}
 }
 
@@ -611,7 +974,15 @@ void CGameUI::OnGameUIHidden()
 	// unpause the game when leaving the UI
 	engine->ClientCmd_Unrestricted( "unpause nomsg" );
 
-	GetUiBaseModPanelClass().OnGameUIHidden();
+	if ( UseLegacyGameUI() )
+	{
+		LegacyBasePanel()->OnGameUIHidden();
+		// portal2_src: the Portal 2 engine does not hide the GameUI panel itself (BaseModUI did),
+		// a visible menu panel keeps the cursor and blocks mouse look in game
+		LegacyBasePanel()->SetVisible( false );
+	}
+	else
+		GetUiBaseModPanelClass().OnGameUIHidden();
 
 #if !defined( NO_STEAM ) && !defined( NO_STEAM_GAMECOORDINATOR )
 	// Tell the econ UI to close
@@ -648,16 +1019,59 @@ void CGameUI::RunFrame()
 #else
 	vgui::surface()->GetScreenSize(wide, tall);
 
-	GetUiBaseModPanelClass().SetSize(wide, tall);
+	ActiveUIPanel().SetSize(wide, tall);
 #endif
+
+	// portal2_src: the classic Source menu must cover the whole screen
+	if ( UseLegacyGameUI() )
+	{
+		int nScreenWide, nScreenTall;
+		vgui::surface()->GetScreenSize( nScreenWide, nScreenTall );
+		LegacyBasePanel()->SetBounds( 0, 0, nScreenWide, nScreenTall );
+
+		// remember if the player was in a level with the menu closed: a load that starts from
+		// that state is a changelevel / level transition (the engine may activate the GameUI
+		// right before calling OnLevelLoadingStarted, so m_bActivatedUI alone is not enough)
+		s_bWasPlayingLevel = IsInLevel() && !LegacyBasePanel()->IsVisible() && !g_bShowLevelTransitionLoading;
+
+		// portal2_src: full screen cursor keeper, always kept behind the other popups
+		// (clicking on it raises it, push it back so it never hides the menu or dialogs)
+		LegacyUpdateBackgroundMap();
+
+		// the menu background map must keep running (Portal 1): never leave it paused
+		if ( engine->IsLevelMainMenuBackground() && engine->IsPaused() )
+			engine->ClientCmd_Unrestricted( "unpause\n" );
+
+		if ( g_pCursorKeeper )
+		{
+			g_pCursorKeeper->SetBounds( 0, 0, nScreenWide, nScreenTall );
+			if ( vgui::surface()->GetPopupCount() > 0 && vgui::surface()->GetPopup( 0 ) != g_pCursorKeeper->GetVPanel() )
+				vgui::surface()->MovePopupToBack( g_pCursorKeeper->GetVPanel() );
+		}
+
+
+		// portal2_src: no per-frame SetVisible/MoveToFront here anymore. Toggling the Portal 2
+		// panel and re-raising the menu every frame made the cursor flicker and kept the mouse
+		// captured in game. The Portal 2 panel now lives under a hidden holder (see Initialize).
+	}
 
 	// Run frames
 	g_VModuleLoader.RunFrame();
 
-	GetUiBaseModPanelClass().RunFrame();
+	if ( UseLegacyGameUI() )
+		LegacyBasePanel()->RunFrame();
+	else
+		GetUiBaseModPanelClass().RunFrame();
+
+	UpdateStartupMusic();
 
 	// Play the start-up music the first time we run frame
-	if ( IsPC() && m_iPlayGameStartupSound > 0 )
+	// (classic GameUI: wait until the menu background map is running, its load would stop it)
+	if ( IsPC() && m_iPlayGameStartupSound > 0 && !UseLegacyGameUI() )
+		m_iPlayGameStartupSound = 0; // Portal 2 menu: it plays its own menu music
+	if ( IsPC() && m_iPlayGameStartupSound > 0 && UseLegacyGameUI() && MenuBackgroundMapExists() && !NoStartupBackgroundMap() )
+		m_iPlayGameStartupSound = 0; // a background map has its own sounds: no gamestartup music
+	if ( IsPC() && m_iPlayGameStartupSound > 0 && !LegacyMenuWaitingForBackgroundMap() )
 	{
 		m_iPlayGameStartupSound--;
 		if ( !m_iPlayGameStartupSound )
@@ -787,17 +1201,57 @@ void CGameUI::OnDisconnectFromServer( uint8 eSteamLoginFailure )
 void CGameUI::OnLevelLoadingStarted( const char *levelName, bool bShowProgressDialog )
 {
 	g_VModuleLoader.PostMessageToAllModules( new KeyValues( "LoadingStarted" ) );
+	V_strncpy( g_szLegacyLoadingLevel, levelName ? levelName : "", sizeof( g_szLegacyLoadingLevel ) );
 
-	GetUiBaseModPanelClass().OnLevelLoadingStarted( levelName, bShowProgressDialog );
-	ShowLoadingBackgroundDialog();
+	if ( UseLegacyGameUI() )
+	{
+		// Level change from inside a level (changelevel / transition) with the menu closed:
+		// like Portal 1, keep the menu hidden and show "LOADING" in the middle of the screen.
+		// (IsInLevel() is already false at this point, the menu state is what tells them apart)
+		extern bool g_bShowLevelTransitionLoading;
+		extern ILoadingDisc *loadingdisc;
+		// solo only: a coop level change keeps its own Portal 2 transition (video / waiting for
+		// the partner), not the solo "LOADING" over the frozen frame
+		char szNextLevel[MAX_PATH];
+		V_FileBase( levelName ? levelName : "", szNextLevel, sizeof( szNextLevel ) );
+		bool bMultiplayerLevel = engine->GetMaxClients() > 1 || !V_strnicmp( szNextLevel, "mp_", 3 );
+		if ( s_bWasPlayingLevel && bMultiplayerLevel )
+		{
+			s_bWasPlayingLevel = false;
+		}
+		if ( s_bWasPlayingLevel )
+		{
+			s_bWasPlayingLevel = false;
+			s_bTransitionLoadingDrawn = false;
+			g_bShowLevelTransitionLoading = true;
+			extern char g_szLevelTransitionTarget[MAX_PATH];
+			V_strncpy( g_szLevelTransitionTarget, levelName ? levelName : "", sizeof( g_szLevelTransitionTarget ) );
+			LegacyBasePanel()->SetVisible( false );
+			extern void VGui_ShowTransitionFreezeFrame( bool bShow );
+			VGui_ShowTransitionFreezeFrame( true ); // keep the last frame behind "LOADING"
+			if ( loadingdisc )
+				loadingdisc->SetLoadingVisible( true );
+		}
+		LegacyBasePanel()->OnLevelLoadingStarted( levelName, bShowProgressDialog );
+	}
+	else
+		GetUiBaseModPanelClass().OnLevelLoadingStarted( levelName, bShowProgressDialog );
+	// Classic GameUI: the menu background map loads without the progress dialog (Portal 1)
+	s_bLoadingBackgroundMap = UseLegacyGameUI() && !g_bShowLevelTransitionLoading && IsMenuBackgroundLevel( levelName );
+	if ( !s_bLoadingBackgroundMap )
+		ShowLoadingBackgroundDialog();
 
-	if ( bShowProgressDialog )
+	// Classic GameUI: a map started from the menu always shows the progress dialog (Portal 1),
+	// Portal 2 does not ask for it because its menu draws its own loading screen
+	if ( bShowProgressDialog || ( UseLegacyGameUI() && !g_bShowLevelTransitionLoading ) )
 	{
 		StartProgressBar();
 	}
 
 	// Don't play the start game sound if this happens before we get to the first frame
-	m_iPlayGameStartupSound = 0;
+	// (except for the classic GameUI menu background map: the music plays once it runs)
+	if ( !s_bLoadingBackgroundMap )
+		m_iPlayGameStartupSound = 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -805,12 +1259,25 @@ void CGameUI::OnLevelLoadingStarted( const char *levelName, bool bShowProgressDi
 //-----------------------------------------------------------------------------
 void CGameUI::OnLevelLoadingFinished(bool bError, const char *failureReason, const char *extendedReason)
 {
+	s_bLoadingBackgroundMap = false;
 	StopProgressBar( bError, failureReason, extendedReason );
 
 	// notify all the modules
 	g_VModuleLoader.PostMessageToAllModules( new KeyValues( "LoadingFinished" ) );
 
 	HideLoadingBackgroundDialog();
+
+	if ( UseLegacyGameUI() )
+	{
+		LegacyBasePanel()->OnLevelLoadingFinished();
+
+		extern bool g_bShowLevelTransitionLoading;
+		extern ILoadingDisc *loadingdisc;
+		// a changelevel is several load steps (disconnect, then connect to the new map): the
+		// freeze frame + "LOADING" stay until the new map is in game (RunFrame), or on error
+		if ( g_bShowLevelTransitionLoading && bError )
+			EndLevelTransitionLoading();
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -819,6 +1286,26 @@ void CGameUI::OnLevelLoadingFinished(bool bError, const char *failureReason, con
 //-----------------------------------------------------------------------------
 bool CGameUI::UpdateProgressBar(float progress, const char *statusText)
 {
+	if ( UseLegacyGameUI() )
+	{
+		extern bool g_bShowLevelTransitionLoading;
+		bool bRedraw = LegacyBasePanel()->UpdateProgressBar( progress, statusText );
+		if ( ContinueProgressBar( progress ) )		// Portal 1 progress dialog
+			bRedraw = true;
+		if ( SetProgressBarStatusText( statusText ) )
+			bRedraw = true;
+		if ( g_bShowLevelTransitionLoading && LegacyBasePanel()->IsVisible() )
+			LegacyBasePanel()->SetVisible( false ); // the engine may activate the GameUI during the load
+		if ( g_bShowLevelTransitionLoading )
+		{
+			// changelevel: repaint only once so "LOADING" is drawn over the frozen frame. Every
+			// later repaint during the load clears the screen to black (Portal 1 keeps the frame).
+			// the last frame is drawn by the freeze frame panel, repainting is safe now
+			s_bTransitionLoadingDrawn = true;
+			return true;
+		}
+		return bRedraw;
+	}
 	return GetUiBaseModPanelClass().UpdateProgressBar(progress, statusText);
 }
 
@@ -848,6 +1335,23 @@ void CGameUI::SetProgressLevelName( const char *levelName )
 //-----------------------------------------------------------------------------
 void CGameUI::StartProgressBar()
 {
+	// changelevel / transition: Portal 1 shows only "LOADING" over the frozen frame, no dialog
+	if ( g_bShowLevelTransitionLoading || s_bLoadingBackgroundMap )
+		return;
+
+	// Classic GameUI: Portal 1 style "LOADING..." dialog with a progress bar
+	// (the Portal 2 menu draws its own loading screen, so this stays empty for it)
+	if ( !UseLegacyGameUI() )
+		return;
+
+	if ( !g_hLoadingDialog.Get() )
+	{
+		g_hLoadingDialog = new CLoadingDialog( LegacyBasePanel() );
+	}
+
+	m_szPreviousStatusText[0] = 0;
+	g_hLoadingDialog->SetProgressPoint( 0.0f );
+	g_hLoadingDialog->Open();
 }
 
 //-----------------------------------------------------------------------------
@@ -999,7 +1503,7 @@ void CGameUI::ShowLoadingBackgroundDialog()
 {
 	if ( g_hLoadingBackgroundDialog )
 	{
-		vgui::VPANEL panel = GetUiBaseModPanelClass().GetVPanel();
+		vgui::VPANEL panel = ActiveUIPanel().GetVPanel(); // portal2_src
 
 		vgui::ipanel()->SetParent( g_hLoadingBackgroundDialog, panel );
 		vgui::ipanel()->MoveToFront( g_hLoadingBackgroundDialog );
@@ -1067,6 +1571,8 @@ void CGameUI::OnDemoTimeout()
 
 bool CGameUI::LoadingProgressWantsIsolatedRender( bool bContextValid )
 {
+	if ( UseLegacyGameUI() )
+		return false;
 	return GetUiBaseModPanelClass().LoadingProgressWantsIsolatedRender( bContextValid );
 }
 
@@ -1077,5 +1583,7 @@ bool CGameUI::IsPlayingFullScreenVideo()
 
 bool CGameUI::IsTransitionEffectEnabled()
 {
+	if ( UseLegacyGameUI() )
+		return false;
 	return GetUiBaseModPanelClass().IsTransitionEffectEnabled();
 }

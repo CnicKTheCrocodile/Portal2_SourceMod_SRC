@@ -1741,6 +1741,71 @@ typedef struct
 static TITLECOMMENT gTitleComments[] =
 {
 #ifdef PORTAL
+	// Portal 2 chapters
+	{ "sp_a1_intro1",			"#Portal2_Chapter1_Subtitle"  },
+	{ "sp_a1_intro2",			"#Portal2_Chapter1_Subtitle"  },
+	{ "sp_a1_intro3",			"#Portal2_Chapter1_Subtitle"  },
+	{ "sp_a1_intro4",			"#Portal2_Chapter1_Subtitle"  },
+	{ "sp_a1_intro5",			"#Portal2_Chapter1_Subtitle"  },
+	{ "sp_a1_intro6",			"#Portal2_Chapter1_Subtitle"  },
+	{ "sp_a1_intro7",			"#Portal2_Chapter1_Subtitle"  },
+	{ "sp_a1_wakeup",			"#Portal2_Chapter1_Subtitle"  },
+	{ "sp_a2_intro",			"#Portal2_Chapter1_Subtitle"  },
+	{ "sp_a2_laser_intro",		"#Portal2_Chapter2_Subtitle"  },
+	{ "sp_a2_laser_stairs",		"#Portal2_Chapter2_Subtitle"  },
+	{ "sp_a2_dual_lasers",		"#Portal2_Chapter2_Subtitle"  },
+	{ "sp_a2_laser_over_goo",	"#Portal2_Chapter2_Subtitle"  },
+	{ "sp_a2_catapult_intro",	"#Portal2_Chapter2_Subtitle"  },
+	{ "sp_a2_trust_fling",		"#Portal2_Chapter2_Subtitle"  },
+	{ "sp_a2_pit_flings",		"#Portal2_Chapter2_Subtitle"  },
+	{ "sp_a2_fizzler_intro",	"#Portal2_Chapter2_Subtitle"  },
+	{ "sp_a2_sphere_peek",		"#Portal2_Chapter3_Subtitle"  },
+	{ "sp_a2_ricochet",			"#Portal2_Chapter3_Subtitle"  },
+	{ "sp_a2_bridge_intro",		"#Portal2_Chapter3_Subtitle"  },
+	{ "sp_a2_bridge_the_gap",	"#Portal2_Chapter3_Subtitle"  },
+	{ "sp_a2_turret_intro",		"#Portal2_Chapter3_Subtitle"  },
+	{ "sp_a2_laser_relays",		"#Portal2_Chapter3_Subtitle"  },
+	{ "sp_a2_turret_blocker",	"#Portal2_Chapter3_Subtitle"  },
+	{ "sp_a2_laser_vs_turret",	"#Portal2_Chapter3_Subtitle"  },
+	{ "sp_a2_pull_the_rug",		"#Portal2_Chapter3_Subtitle"  },
+	{ "sp_a2_column_blocker",	"#Portal2_Chapter4_Subtitle"  },
+	{ "sp_a2_laser_chaining",	"#Portal2_Chapter4_Subtitle"  },
+	{ "sp_a2_triple_laser",		"#Portal2_Chapter4_Subtitle"  },
+	{ "sp_a2_bts1",				"#Portal2_Chapter4_Subtitle"  },
+	{ "sp_a2_bts2",				"#Portal2_Chapter4_Subtitle"  },
+	{ "sp_a2_bts3",				"#Portal2_Chapter5_Subtitle"  },
+	{ "sp_a2_bts4",				"#Portal2_Chapter5_Subtitle"  },
+	{ "sp_a2_bts5",				"#Portal2_Chapter5_Subtitle"  },
+	{ "sp_a2_bts6",				"#Portal2_Chapter5_Subtitle"  },
+	{ "sp_a2_core",				"#Portal2_Chapter5_Subtitle"  },
+	{ "sp_a3_00",				"#Portal2_Chapter6_Subtitle"  },
+	{ "sp_a3_01",				"#Portal2_Chapter6_Subtitle"  },
+	{ "sp_a3_03",				"#Portal2_Chapter6_Subtitle"  },
+	{ "sp_a3_jump_intro",		"#Portal2_Chapter6_Subtitle"  },
+	{ "sp_a3_bomb_flings",		"#Portal2_Chapter6_Subtitle"  },
+	{ "sp_a3_crazy_box",		"#Portal2_Chapter6_Subtitle"  },
+	{ "sp_a3_transition01",		"#Portal2_Chapter6_Subtitle"  },
+	{ "sp_a3_speed_ramp",		"#Portal2_Chapter7_Subtitle"  },
+	{ "sp_a3_speed_flings",		"#Portal2_Chapter7_Subtitle"  },
+	{ "sp_a3_portal_intro",		"#Portal2_Chapter7_Subtitle"  },
+	{ "sp_a3_end",				"#Portal2_Chapter7_Subtitle"  },
+	{ "sp_a4_intro",			"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_tb_intro",			"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_tb_trust_drop",	"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_tb_wall_button",	"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_tb_polarity",		"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_tb_catch",			"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_stop_the_box",		"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_laser_catapult",	"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_laser_platform",	"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_speed_tb_catch",	"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_jump_polarity",	"#Portal2_Chapter8_Subtitle"  },
+	{ "sp_a4_finale1",			"#Portal2_Chapter9_Subtitle"  },
+	{ "sp_a4_finale2",			"#Portal2_Chapter9_Subtitle"  },
+	{ "sp_a4_finale3",			"#Portal2_Chapter9_Subtitle"  },
+	{ "sp_a4_finale4",			"#Portal2_Chapter9_Subtitle"  },
+
+	// Portal chapters
 	{ "testchmb_a_00",			"#Portal_Chapter1_Title"  },
 	{ "testchmb_a_01",			"#Portal_Chapter1_Title"  },
 	{ "testchmb_a_02",			"#Portal_Chapter2_Title"  },
@@ -2325,12 +2390,20 @@ CEG_NOINLINE void CServerGameDLL::ApplyGameSettings( KeyValues *pKV )
 
 		if ( !Q_stricmp( szGameMode, "sp" ) )
 		{
-			sv_bonus_challenge.SetValue( !Q_stricmp( "challenge", pKV->GetString( "options/play", "" ) ) );
+			// a map started without match settings (classic GameUI bonus maps dialog:
+			// "sv_bonus_challenge <n>" then "map") keeps the challenge chosen in the dialog
+			const char *szPlay = pKV->GetString( "options/play", "" );
+			if ( szPlay[0] )
+			{
+				sv_bonus_challenge.SetValue( !Q_stricmp( "challenge", szPlay ) );
+			}
 		}
-		else
+		else if ( !Q_strnicmp( szGameMode, "coop", 4 ) )
 		{
 			sv_bonus_challenge.SetValue( !Q_stricmp( szGameMode, "coop_challenge" ) );
 		}
+		// any other mode (a map started with "map" from the classic GameUI bonus maps
+		// dialog, no match settings: empty mode): keep the challenge chosen in the dialog
 	}
 
 	szBspName = pKV->GetString( "game/map" );

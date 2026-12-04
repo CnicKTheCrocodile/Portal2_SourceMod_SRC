@@ -231,6 +231,15 @@ void CPortalStatsDisplayScreen::UpdateTextFields( C_PropPortalStatsDisplay *pPro
 	m_pCheatedLabel->SetVisible( pPropPortalStatsDisplay->HasCheated() );
 }
 
+// Returns the bitmap child at iIndex, or NULL if the index is out of range
+// (the .res file may not define every medal / pointer / reaction image).
+static CBitmapPanel *SafeBitmapChild( vgui::Panel *pParent, int iIndex )
+{
+	if ( iIndex < 0 || iIndex >= pParent->GetChildCount() )
+		return NULL;
+	return dynamic_cast<CBitmapPanel*>( pParent->GetChild( iIndex ) );
+}
+
 int GetMedalOffset( int iObjective, int iLevel )
 {
 	return iObjective * 6 + ( 2 - iLevel ) * 2;
@@ -240,6 +249,8 @@ void CPortalStatsDisplayScreen::UpdateMedals( C_PropPortalStatsDisplay *pPropPor
 {
 	// Get the index of the first medal image
 	int iFirstChildIndex = FindChildIndexByName( TESTCHAMBER_STATS_FIRST_MEDAL );
+	if ( iFirstChildIndex < 0 )
+		return;
 
 	CBitmapPanel *pBitmapPanel;
 
@@ -263,23 +274,27 @@ void CPortalStatsDisplayScreen::UpdateMedals( C_PropPortalStatsDisplay *pPropPor
 			if ( iGoal != pPropPortalStatsDisplay->GetDisplayObjective() )
 			{
 				// Set both invisible
-				pBitmapPanel = dynamic_cast<CBitmapPanel*>( GetChild( iMedalIndex ) );
-				pBitmapPanel->SetVisible( false );
+				pBitmapPanel = SafeBitmapChild( this, iMedalIndex );
+				if ( pBitmapPanel )
+					pBitmapPanel->SetVisible( false );
 
 				// Set if "no medal" is visible
-				pBitmapPanel = dynamic_cast<CBitmapPanel*>( GetChild( iMedalIndex + 1 ) );
-				pBitmapPanel->SetVisible( false );
+				pBitmapPanel = SafeBitmapChild( this, iMedalIndex + 1 );
+				if ( pBitmapPanel )
+					pBitmapPanel->SetVisible( false );
 
 			}
 			else
 			{
 				// Set if medal is visible
-				pBitmapPanel = dynamic_cast<CBitmapPanel*>( GetChild( iMedalIndex ) );
-				pBitmapPanel->SetVisible( ( iLevel == iMedalComplete ) ? ( true ) : ( false ) );
+				pBitmapPanel = SafeBitmapChild( this, iMedalIndex );
+				if ( pBitmapPanel )
+					pBitmapPanel->SetVisible( ( iLevel == iMedalComplete ) ? ( true ) : ( false ) );
 
 				// Set if "no medal" is visible
-				pBitmapPanel = dynamic_cast<CBitmapPanel*>( GetChild( iMedalIndex + 1 ) );
-				pBitmapPanel->SetVisible( ( iMedalComplete == -1 && iLevel == 0 ) ? ( true ) : ( false ) );
+				pBitmapPanel = SafeBitmapChild( this, iMedalIndex + 1 );
+				if ( pBitmapPanel )
+					pBitmapPanel->SetVisible( ( iMedalComplete == -1 && iLevel == 0 ) ? ( true ) : ( false ) );
 			}
 		}
 	}
@@ -290,8 +305,9 @@ void CPortalStatsDisplayScreen::UpdateMedals( C_PropPortalStatsDisplay *pPropPor
 	// Loop through bronze, silver, and gold
 	for ( int iLevel = 0; iLevel < 3; ++iLevel )
 	{
-		pBitmapPanel = dynamic_cast<CBitmapPanel*>( GetChild( iFirstChildIndex + iLevel ) );
-		pBitmapPanel->SetVisible( ( iLevel == pPropPortalStatsDisplay->GetGoalLevelDisplay() ) ? ( true ) : ( false ) );
+		pBitmapPanel = ( iFirstChildIndex >= 0 ? SafeBitmapChild( this, iFirstChildIndex + iLevel ) : NULL );
+		if ( pBitmapPanel )
+			pBitmapPanel->SetVisible( ( iLevel == pPropPortalStatsDisplay->GetGoalLevelDisplay() ) ? ( true ) : ( false ) );
 	}
 
 	int iSubjectReaction = pPropPortalStatsDisplay->GetGoalSuccess() + 1;
@@ -302,7 +318,8 @@ void CPortalStatsDisplayScreen::UpdateMedals( C_PropPortalStatsDisplay *pPropPor
 	// Loop through idle, happy, sad
 	for ( int iReaction = 0; iReaction < 3; ++iReaction )
 	{
-		pBitmapPanel = dynamic_cast<CBitmapPanel*>( GetChild( iFirstChildIndex + iReaction ) );
-		pBitmapPanel->SetVisible( ( iReaction == iSubjectReaction ) ? ( true ) : ( false ) );
+		pBitmapPanel = ( iFirstChildIndex >= 0 ? SafeBitmapChild( this, iFirstChildIndex + iReaction ) : NULL );
+		if ( pBitmapPanel )
+			pBitmapPanel->SetVisible( ( iReaction == iSubjectReaction ) ? ( true ) : ( false ) );
 	}
 }

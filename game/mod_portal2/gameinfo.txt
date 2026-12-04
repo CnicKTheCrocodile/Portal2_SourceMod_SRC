@@ -4,6 +4,7 @@
 	title 		"PORTAL 2"
 	GameData	"portal2.fgd"
 	gamelogo 	1
+	gameui		base
 
 	SupportsDX8     0
 	SupportsXbox360 1

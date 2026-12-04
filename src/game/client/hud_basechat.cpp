@@ -475,6 +475,21 @@ CBaseHudChatInputLine::CBaseHudChatInputLine( CBaseHudChat *parent, char const *
 }
 
 //-----------------------------------------------------------------------------
+// Chat look: Portal 2 style (menu tiles, see-through, outlines) or classic style (the
+// ChatScheme grey frame). By default it follows the GameUI: Portal 2 menu -> Portal 2 chat,
+// classic GameUI ("gameui base") -> classic chat.
+//-----------------------------------------------------------------------------
+static bool UsePortal2ChatStyle()
+{
+#if defined( PORTAL2 )
+	extern bool UseLegacyGameUI();
+	return !UseLegacyGameUI();
+#else
+	return false;
+#endif
+}
+
+//-----------------------------------------------------------------------------
 // ChatScheme.res fonts are "isproportional only": the non proportional request
 // returns no font (nothing drawn). Fall back to the proportional version.
 //-----------------------------------------------------------------------------
@@ -505,10 +520,11 @@ void CBaseHudChatInputLine::ApplySchemeSettings(vgui::IScheme *pScheme)
 	m_pPrompt->SetPaintBackgroundEnabled( true );
 	m_pPrompt->SetContentAlignment( vgui::Label::a_west );
 	m_pPrompt->SetTextInset( 2, 0 );
-#if defined( PORTAL2 )
-	// Portal 2: the "Say :" prompt is moved in from the edge of the input line
-	m_pPrompt->SetTextInset( vgui::scheme()->GetProportionalScaledValue( 3 ), 0 );
-#endif
+	if ( UsePortal2ChatStyle() )
+	{
+		// Portal 2: the "Say :" prompt is moved in from the edge of the input line
+		m_pPrompt->SetTextInset( vgui::scheme()->GetProportionalScaledValue( 3 ), 0 );
+	}
 
 	m_pInput->SetMouseInputEnabled( true );
 
@@ -566,8 +582,8 @@ void CBaseHudChatInputLine::PerformLayout()
 		m_pPrompt->SetFont( m_hChatFont );
 	}
 
-#if defined( PORTAL2 )
-	// dark input line and white text, like the Portal 2 chat
+	// dark input line, like the Portal 2 chat
+	if ( UsePortal2ChatStyle() )
 	{
 		Color clrBg( 0, 0, 0, 150 ); // see-through, like the Portal 2 chat
 		m_pInput->SetBgColor( clrBg );
@@ -575,7 +591,6 @@ void CBaseHudChatInputLine::PerformLayout()
 		m_pInput->SetFgColor( Color( 255, 255, 255, 255 ) );
 		m_pPrompt->SetFgColor( Color( 255, 255, 255, 255 ) );
 	}
-#endif
 }
 
 vgui::Panel *CBaseHudChatInputLine::GetInputPanel( void )
@@ -1334,14 +1349,6 @@ void CBaseHudChat::Printf( int iFilter, const char *fmt, ... )
 //-----------------------------------------------------------------------------
 void CBaseHudChat::StartMessageMode( int iMessageModeType )
 {
-#ifdef PORTAL2
-	// No chat while a radial menu is shown: the chat frees the mouse cursor and takes the
-	// keyboard, which breaks the radial menu (it is driven by the locked mouse).
-	extern bool IsRadialMenuVisible( void );
-	if ( IsRadialMenuVisible() )
-		return;
-#endif
-
 	m_nMessageMode = iMessageModeType;
 	cl_chat_active.SetValue( m_nMessageMode );
 
@@ -1447,15 +1454,9 @@ void CBaseHudChat::StopMessageMode( bool bFade )
 
 // Portal 2 chat look: light grey frame and black history, both very see-through (the level
 // stays visible behind the chat, like in Portal 2)
-#if defined( PORTAL2 )
-#define CHAT_PORTAL2_FRAME_RGB		142, 142, 142
-#define CHAT_PORTAL2_FRAME_SCALE	1.0f	// tiles drawn in PaintBackground with this alpha x2
-#define CHAT_PORTAL2_HISTORY_SCALE	1.0f
-#else
 #define CHAT_PORTAL2_FRAME_RGB		GetBgColor().r(), GetBgColor().g(), GetBgColor().b()
-#define CHAT_PORTAL2_FRAME_SCALE	1.0f
+#define CHAT_PORTAL2_FRAME_SCALE	1.0f	// tiles drawn in PaintBackground with this alpha
 #define CHAT_PORTAL2_HISTORY_SCALE	1.0f
-#endif
 
 //-----------------------------------------------------------------------------
 // Portal 2 chat frame: drawn with the menu tiles of the community menus
@@ -1493,6 +1494,12 @@ static const char *s_pszChatTileNames[CHAT_TILE_COUNT] =
 void CBaseHudChat::PaintBackground()
 {
 #if defined( PORTAL2 )
+	if ( !UsePortal2ChatStyle() )
+	{
+		BaseClass::PaintBackground(); // classic look: ChatScheme rounded frame
+		return;
+	}
+
 	static int s_nChatTileIds[CHAT_TILE_COUNT] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 	if ( s_nChatTileIds[0] == -1 )
 	{

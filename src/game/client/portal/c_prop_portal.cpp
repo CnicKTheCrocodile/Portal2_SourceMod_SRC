@@ -220,12 +220,23 @@ void C_Prop_Portal::Activate( void )
 	BaseClass::Activate();
 }
 
+// portal2_src: with the classic GameUI ("gameui" "base") the game is paused while the menu is
+// open; like Portal 1, the portal open/static animations keep playing during the pause.
+extern bool UseLegacyGameUI();
+static float PortalAnimFrameTime()
+{
+	if ( engine->IsPaused() && UseLegacyGameUI() )
+		return gpGlobals->absoluteframetime;
+	return gpGlobals->frametime;
+}
+
 void C_Prop_Portal::ClientThink( void )
 {
+	const float flAnimFrameTime = PortalAnimFrameTime(); // portal2_src
 	bool bDidAnything = false;
 	if( m_fStaticAmount > 0.0f )
 	{
-		m_fStaticAmount -= gpGlobals->frametime;
+		m_fStaticAmount -= flAnimFrameTime;
 		if( m_fStaticAmount < 0.0f ) 
 			m_fStaticAmount = 0.0f;
 
@@ -233,7 +244,7 @@ void C_Prop_Portal::ClientThink( void )
 	}
 	if( m_fSecondaryStaticAmount > 0.0f )
 	{
-		m_fSecondaryStaticAmount -= gpGlobals->frametime;
+		m_fSecondaryStaticAmount -= flAnimFrameTime;
 		if( m_fSecondaryStaticAmount < 0.0f ) 
 			m_fSecondaryStaticAmount = 0.0f;
 
@@ -243,7 +254,7 @@ void C_Prop_Portal::ClientThink( void )
 	if( m_fOpenAmount < 1.0f )
 	{
 		float flSlowdown = GameTimescale()->GetCurrentTimescale();
-		m_fOpenAmount += ( gpGlobals->frametime * ( 2.0f / flSlowdown ) );
+		m_fOpenAmount += ( flAnimFrameTime * ( 2.0f / flSlowdown ) );
 		if( m_fOpenAmount > 1.0f ) 
 			m_fOpenAmount = 1.0f;
 

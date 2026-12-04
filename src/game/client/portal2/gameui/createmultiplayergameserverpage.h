@@ -14,6 +14,13 @@
 #include <vgui_controls/propertypage.h>
 #include "cvartogglecheckbutton.h"
 
+namespace vgui
+{
+	class Label;
+	class TextEntry;
+	class Button;
+};
+
 //-----------------------------------------------------------------------------
 // Purpose: server options page of the create game server dialog
 //-----------------------------------------------------------------------------
@@ -37,10 +44,17 @@ public:
 
 protected:
 	virtual void OnApplyChanges();
+	virtual void PerformLayout();
+	virtual void OnCommand( const char *command );
 	MESSAGE_FUNC( OnCheckButtonChecked, "CheckButtonChecked" );
 
 private:
 	void LoadMapList();
+	void UpdateServerAddress();
+
+	vgui::Label *m_pAddressLabel;
+	vgui::TextEntry *m_pAddressEntry;
+	vgui::Button *m_pCopyAddressButton;
 	void LoadMaps( const char *pszPathID );
 
 	vgui::ComboBox *m_pMapList;

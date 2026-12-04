@@ -46,6 +46,8 @@ protected:
 	
 private:
 	void SetupControlSettings( bool bForceShowProgressText );
+	void KeepMultiplayerInfoText();
+	bool m_bLayoutSinglePlayer = true;	// solo layout loaded (no status text, no Cancel)
 	void SetupControlSettingsForErrorDisplay( const char *settingsFile );
 	void HideOtherDialogs( bool bHide );
 

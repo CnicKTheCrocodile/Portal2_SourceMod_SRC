@@ -96,7 +96,9 @@ ConVar autoaim_max_deflect( "autoaim_max_deflect", "0.99" );
 ConVar	spec_freeze_time( "spec_freeze_time", "4.0", FCVAR_CHEAT | FCVAR_REPLICATED, "Time spend frozen in observer freeze cam." );
 ConVar	spec_freeze_traveltime( "spec_freeze_traveltime", "0.4", FCVAR_CHEAT | FCVAR_REPLICATED, "Time taken to zoom in to frame a target in observer freeze cam.", true, 0.01, false, 0 );
 
-ConVar sv_bonus_challenge( "sv_bonus_challenge", "0", FCVAR_REPLICATED | FCVAR_HIDDEN | FCVAR_DEVELOPMENTONLY, "Set to values other than 0 to select a bonus map challenge type." );
+// not FCVAR_DEVELOPMENTONLY: the classic GameUI bonus maps dialog sets it from the console
+// ("sv_bonus_challenge <n>" then "map <bonus map>") to start a challenge
+ConVar sv_bonus_challenge( "sv_bonus_challenge", "0", FCVAR_REPLICATED, "Set to values other than 0 to select a bonus map challenge type." );
 
 ConVar sv_regeneration_wait_time ("sv_regeneration_wait_time", "1.0", FCVAR_REPLICATED );
 
@@ -4826,6 +4828,12 @@ void CBasePlayer::Spawn( void )
 	m_HackedGunPos		= Vector( 0, 32, 0 );
 
 	m_iBonusChallenge = sv_bonus_challenge.GetInt();	
+	// like Portal 1: the challenge belongs to this player now (saved with him, and
+	// "restart_level" sets it again), the next maps do not inherit it
+	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+	{
+		sv_bonus_challenge.SetValue( 0 );
+	}
 
 	if ( m_iPlayerSound == SOUNDLIST_EMPTY )
 	{

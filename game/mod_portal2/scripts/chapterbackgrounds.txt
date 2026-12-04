@@ -1,0 +1,5 @@
+"chapters"
+{
+	1	"portal2_product_1"
+	2	"portal2_product_2"
+}	

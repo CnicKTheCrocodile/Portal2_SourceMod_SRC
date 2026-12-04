@@ -13,6 +13,7 @@
 #include "vgui_controls/progressbar.h"
 #include "hud_numericdisplay.h"
 #include "vgui/isurface.h"
+#include "vgui/ilocalize.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -183,12 +184,36 @@ public:
 		int wide, tall;
 		GetSize( wide, tall );
 
-		DrawRoundedBackground( Color(0, 0, 0, 255), wide, tall );
+		DrawRoundedBackground( Color(0, 0, 0, 160), wide, tall ); // translucent box (Portal 1)
+	}
+
+	virtual void PerformLayout()
+	{
+		BaseClass::PerformLayout();
+
+		// Portal 1 style: no progress bar, the text alone centered in the box
+		if ( m_pProgressBar )
+			m_pProgressBar->SetVisible( false );
+		int wide, tall;
+		GetSize( wide, tall );
+		m_pLoadingLabel->SetBounds( 0, 0, wide, tall );
+		m_pLoadingLabel->SetContentAlignment( vgui::Label::a_center );
 	}
 
 	virtual void SetText( const char *text )
 	{
-		m_pLoadingLabel->SetText( text );
+		// localize and drop the trailing "..." of the Portal 2 string ("CHARGEMENT..." -> "CHARGEMENT")
+		wchar_t wszText[256];
+		const wchar_t *pLocalized = ( text && text[0] == '#' ) ? g_pVGuiLocalize->Find( text ) : NULL;
+		if ( pLocalized )
+			V_wcsncpy( wszText, pLocalized, sizeof( wszText ) );
+		else
+			g_pVGuiLocalize->ConvertANSIToUnicode( text ? text : "", wszText, sizeof( wszText ) );
+		int len = V_wcslen( wszText );
+		while ( len > 0 && ( wszText[len - 1] == L'.' || wszText[len - 1] == 0x2026 || wszText[len - 1] == L' ' ) )
+			wszText[--len] = 0;
+		m_pLoadingLabel->SetText( wszText );
+		InvalidateLayout();
 	}
 
 	bool UpdateProgressBar( float progress, const char *statusText )
@@ -292,6 +317,7 @@ public:
 		if ( bVisible && !loadingDiscPanel )
 		{
 			loadingDiscPanel = vgui::SETUP_PANEL(new CLoadingDiscPanel( m_hParent ) );
+			loadingDiscPanel->SetText( "#GameUI_Loading" ); // "LOADING" in the middle of the screen (Portal 1 style)
 		}
 
 		if ( loadingDiscPanel )
@@ -323,6 +349,16 @@ public:
 		}
 
 		return false;
+	}
+
+	void SetLoadingParent( vgui::VPANEL parent )
+	{
+		m_hParent = parent;
+		if ( loadingDiscPanel )
+		{
+			loadingDiscPanel->SetParent( parent );
+			loadingDiscPanel->MoveToFront();
+		}
 	}
 
 	unsigned int GetLoadingVPANEL( void )

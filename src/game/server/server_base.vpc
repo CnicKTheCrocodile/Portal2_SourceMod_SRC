@@ -555,6 +555,7 @@ $Project
 		$File	"plugin_check.cpp"
 		$File	"$SRCDIR\game\shared\point_bonusmaps_accessor.cpp"
 		$File	"$SRCDIR\game\shared\point_bonusmaps_accessor.h"
+		$File	"$SRCDIR\game\shared\ibonusmapsaccessor.h"
 		$File	"point_camera.cpp"
 		$File	"point_camera.h"
 		$File	"point_devshot_camera.cpp"
