@@ -25,6 +25,7 @@ using namespace BaseModUI;
 
 extern ConVar cm_community_debug_spew;
 extern Color rgbaCommunityDebug;
+extern ConVar ui_disable_find_partner;
 
 // ============================================================================
 //
@@ -537,6 +538,9 @@ void CQuickPlay::StartEnumeration( void )
 {
 	if ( BASEMODPANEL_SINGLETON.GetCommunityMapQueueMode() == QUEUEMODE_COOP_QUICK_PLAY )
 	{
+		if ( ui_disable_find_partner.GetBool() )
+			return;
+
 		// Quickplay does not enumerate files at this point.  C_CommunityCoopManager will handle the enumeration and downloading of files from here out.
 		CUIGameData::Get()->InitiateOnlineCoopPlay( NULL, "playonline", "coop_community", "" );
 	}

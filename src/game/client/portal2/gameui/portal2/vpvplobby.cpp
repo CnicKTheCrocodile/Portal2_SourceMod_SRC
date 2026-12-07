@@ -46,6 +46,7 @@ ConVar ui_pvplobby_img_clrfade( "ui_pvplobby_img_clrfade", IsGameConsole() ? "16
 ConVar ui_pvplobby_img_clrrow( "ui_pvplobby_img_clrrow", "160 160 160 255", FCVAR_DEVELOPMENTONLY );
 ConVar ui_pvplobby_item_text_invited( "ui_pvplobby_item_text_invited", IsGameConsole() ? "0 180 255 255" : "0 180 255 255", FCVAR_DEVELOPMENTONLY );
 ConVar ui_pvplobby_item_text_command( "ui_pvplobby_item_text_command", "0 0 0 255", FCVAR_DEVELOPMENTONLY );
+ConVar ui_disable_find_partner( "ui_disable_find_partner", "1", FCVAR_DEVELOPMENTONLY, "Disable the online partner search buttons (coop lobby and workshop coop quick play)" );
 ConVar ui_pvplobby_show_offline( "ui_pvplobby_show_offline", IsX360() ? "1" : "0", FCVAR_DEVELOPMENTONLY );
 ConVar ui_pvplobby_refresh_period( "ui_pvplobby_refresh_period", "15", FCVAR_DEVELOPMENTONLY );
 ConVar ui_pvplobby_refresh_blink( "ui_pvplobby_refresh_blink", "0.8", FCVAR_DEVELOPMENTONLY );
@@ -1374,7 +1375,7 @@ void PvpLobby::UpdateFooterButtons()
 	// We don't show the A button if we're not in a live game and hovering over a player
 	Button_t iAButton = ( ( !bShouldShowGamerCard ) ? ( FB_NONE ) : ( PVP_VIEWGAMERCARD_FB ) );
 	Button_t iXButton = ( bMultiActionButton ? ( PVP_INVITEJOIN_FB ) : ( FB_NONE ) );
-	Button_t iYButton = ( ( m_pResourceLoadConditions->GetInt( "?network_lan" ) ) ? ( FB_NONE ) : ( PVP_QUICKMATCH_FB ) );
+	Button_t iYButton = ( ( m_pResourceLoadConditions->GetInt( "?network_lan" ) || ui_disable_find_partner.GetBool() ) ? ( FB_NONE ) : ( PVP_QUICKMATCH_FB ) );
 
 	if ( !IsGameConsole() )
 	{
@@ -1465,6 +1466,9 @@ void PvpLobby::LeaveLobby()
 
 void PvpLobby::QuickMatch()
 {
+	if ( ui_disable_find_partner.GetBool() )
+		return;
+
 	char const *szNetwork = m_pSettings->GetString( "system/network", "LIVE" );
 	if ( Q_stricmp( szNetwork, "LIVE" ) )
 		return;

@@ -48,6 +48,7 @@ static ConCommand cm_reset_vo_progress( "cm_reset_vo_progress", CommandResetVOPr
 #define MIN_WAITSCREEN_DELAY	3.0f // Seconds
 
 ConVar ui_show_community_map_names( "ui_show_community_map_names", "0" );
+extern ConVar ui_disable_find_partner;
 
 using namespace vgui;
 using namespace BaseModUI;
@@ -1101,6 +1102,10 @@ void CommunityMapDialog::OnCommand( char const *szCommand )
 	}
 	else if ( !V_stricmp( szCommand, "QuickPlay" ) )
 	{
+		// Coop quick play searches for an online partner
+		if ( ui_disable_find_partner.GetBool() && BASEMODPANEL_SINGLETON.GetCommunityMapQueueMode() == QUEUEMODE_USER_COOP_QUEUE )
+			return;
+
 		// Show the quick play options
 		BASEMODPANEL_SINGLETON.SetCommunityMapQueueMode( BASEMODPANEL_SINGLETON.GetCommunityMapQueueMode() == QUEUEMODE_USER_COOP_QUEUE ? QUEUEMODE_COOP_QUICK_PLAY : QUEUEMODE_QUICK_PLAY );
 		CBaseModPanel::GetSingleton().OpenWindow( WT_QUICKPLAY, this, true );		
@@ -1610,7 +1615,7 @@ void CommunityMapDialog::PopulateCommunityMapList()
 	// Setup our "no maps" label appropriately
 	m_pNoMapsLabel1->SetVisible( bReceivedBaseline && ( nNumCommunityMaps == 0 ) );
 	m_pListTypeButton->SetVisible( bReceivedBaseline && ( nNumCommunityMaps != 0 ) );
-	m_pQuickPlayButton->SetVisible( bReceivedBaseline );
+	m_pQuickPlayButton->SetVisible( bReceivedBaseline && !( ui_disable_find_partner.GetBool() && BASEMODPANEL_SINGLETON.GetCommunityMapQueueMode() == QUEUEMODE_USER_COOP_QUEUE ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -2869,7 +2874,7 @@ void CommunityMapDialog::UpdateScrollbarState( void )
 		
 		if ( m_pQuickPlayButton ) 
 		{
-			m_pQuickPlayButton->SetVisible( true );
+			m_pQuickPlayButton->SetVisible( !( ui_disable_find_partner.GetBool() && BASEMODPANEL_SINGLETON.GetCommunityMapQueueMode() == QUEUEMODE_USER_COOP_QUEUE ) );
 		}
 		
 		// auto-hide scroll bar when not necessary

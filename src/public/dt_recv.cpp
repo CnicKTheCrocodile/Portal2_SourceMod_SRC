@@ -359,6 +359,9 @@ RecvProp RecvPropString(
 	return ret;
 }
 
+// Client-side collapsible flag checked by engine.dll (SetupClientSendTableHierarchy)
+#define RECVPROP_COLLAPSIBLE	(1<<20)
+
 RecvProp RecvPropDataTable(
 	char *pVarName,
 	int offset,
@@ -375,6 +378,12 @@ RecvProp RecvPropDataTable(
 	ret.m_Flags = flags;
 	ret.SetDataTableProxyFn( varProxy );
 	ret.SetDataTable( pTable );
+
+	// The engine expects static base class tables at offset 0 to be flagged collapsible on the client
+	if ( varProxy == DataTableRecvProxy_StaticDataTable && offset == 0 )
+	{
+		ret.m_Flags |= RECVPROP_COLLAPSIBLE;
+	}
 
 	return ret;
 }
