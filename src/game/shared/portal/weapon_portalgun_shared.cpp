@@ -14,6 +14,7 @@
 #include "collisionutils.h"
 #include "prop_portal_shared.h"
 #include "debugoverlay_shared.h"
+#include "vr/vr_shared.h"
 
 #if defined( GAME_DLL )
 #include "info_placement_helper.h"
@@ -983,7 +984,8 @@ PortalPlacementResult_t CWeaponPortalgun::FirePortal( bool bPortal2, Vector *pVe
 		}
 		else
 		{
-			AngleVectors( pPlayer->EyeAngles(), &forward, &right, &up );
+			// VR: aim with the right controller
+			AngleVectors( VR_GetPlayerAimAngles( pPlayer ), &forward, &right, &up );
 		}
 
 		vDirection = forward;

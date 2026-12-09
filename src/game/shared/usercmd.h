@@ -102,6 +102,10 @@ public:
 
 		command_acknowledgements_pending = 0;
 		predictedPortalTeleportations = 0;
+
+		vr_active = false;
+		vr_controller_pos.Init();
+		vr_controller_angles.Init();
 #endif // PORTAL2
 
 		// TrackIR
@@ -159,6 +163,10 @@ public:
 		held_entity_was_grabbed_through_portal = src.held_entity_was_grabbed_through_portal;
 		command_acknowledgements_pending = src.command_acknowledgements_pending;
 		predictedPortalTeleportations = src.predictedPortalTeleportations;
+
+		vr_active					= src.vr_active;
+		vr_controller_pos			= src.vr_controller_pos;
+		vr_controller_angles		= src.vr_controller_angles;
 #endif // PORTAL2
 
 		// TrackIR
@@ -286,6 +294,11 @@ public:
 
 	unsigned short command_acknowledgements_pending; //so we can properly sync portal teleportation angle changes. The server tells us the last command it acknowledged, now we also tell it how many acknowledgments we're waiting on (command_number - engine->GetLastAcknowledgedCommand())
 	uint8 predictedPortalTeleportations; //should probably enumerate which transforms we went through if we want perfect accuracy
+
+	// VR: the player aims with a tracked controller (portal gun, grab controller)
+	bool vr_active;
+	Vector vr_controller_pos;
+	QAngle vr_controller_angles;
 #endif // PORTAL2
 	// TrackIR
 	QAngle headangles;

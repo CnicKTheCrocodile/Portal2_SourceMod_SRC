@@ -19,6 +19,8 @@
 #include "c_basehlplayer.h"
 #endif // PORTAL2
 
+#include "vr/vr_system.h"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -107,7 +109,16 @@ bool CHudCrosshair::ShouldDraw( void )
 			( pPlayer->IsAlive() ||	( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE ) || ( cl_observercrosshair.GetBool() && pPlayer->GetObserverMode() == OBS_MODE_ROAMING ) );
 	}
 
-	return ( bNeedsDraw && CHudElement::ShouldDraw() );
+	bNeedsDraw = ( bNeedsDraw && CHudElement::ShouldDraw() );
+
+	// VR: remember if the crosshair would be visible (the laser sight uses it), only draw it in crosshair aim mode
+	if ( VR_IsActive() )
+	{
+		VRSystem()->SetCrosshairVisible( bNeedsDraw );
+		return bNeedsDraw && VRSystem()->WantsCrosshair();
+	}
+
+	return bNeedsDraw;
 }
 
 void CHudCrosshair::Paint( void )

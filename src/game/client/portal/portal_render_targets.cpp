@@ -8,6 +8,7 @@
 #include "portal_render_targets.h"
 #include "materialsystem/imaterialsystem.h"
 #include "rendertexture.h"
+#include "vr/vr_system.h"
 
 //-----------------------------------------------------------------------------
 // Purpose: Called in CClientRenderTargets::InitClientRenderTargets, used to set
@@ -154,6 +155,12 @@ void CPortalRenderTargets::InitClientRenderTargets( IMaterialSystem* pMaterialSy
 	{
 		InitPortalWaterTextures( pMaterialSystem );
 	}
+
+	// VR eye render targets (this runs before CHLClient::Init, so start VR here)
+	if ( VRSystem_Init( pMaterialSystem ) )
+	{
+		VRSystem()->CreateRenderTargets( pMaterialSystem );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -165,6 +172,9 @@ void CPortalRenderTargets::ShutdownClientRenderTargets()
 	m_Portal1Texture.Shutdown();
 	m_Portal2Texture.Shutdown();
 	m_DepthDoublerTexture.Shutdown();
+
+	if ( VRSystem() )
+		VRSystem()->ReleaseRenderTargets();
 
 
 	// Clean up standard HL2 RTs (camera and water)

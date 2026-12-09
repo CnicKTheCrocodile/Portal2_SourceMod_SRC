@@ -60,6 +60,8 @@
 #include "matchmaking/imatchframework.h"
 #include "matchmaking/portal2/imatchext_portal2.h"
 #include "portal2_research_data_tracker.h"
+#include "vr/vr_shared.h"
+#include "vr/vr_server.h"
 
 #if !defined(NO_STEAM) && !defined(_PS3)
 #include "gc_serversystem.h"
@@ -774,6 +776,9 @@ void CPortal_Player::Precache( void )
 	PrecacheScriptSound( "Player.SlowTime_Loop" );
 	PrecacheScriptSound( "Player.SlowTime_Stop" );
 #endif // USE_SLOWTIME
+
+	// VR laser sight (also used in single player)
+	PrecacheParticleSystem( VR_LASER_PARTICLE );
 
 	// Precache based on our game type
 	if ( GameRules()->IsMultiplayer() )
@@ -2800,6 +2805,9 @@ extern ConVar sv_enableholdrotation;
 ConVar sv_holdrotationsensitivity( "sv_holdrotationsensitivity", "0.1", FCVAR_ARCHIVE );
 void CPortal_Player::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 {
+	// VR controller pose sent by the client (portal gun and grab controller aim)
+	VR_UpdateServerPlayerPose( entindex(), ucmd );
+
 	if ( sv_enableholdrotation.GetBool() && !IsUsingVMGrab() )
 	{
 		if( (ucmd->buttons & IN_ATTACK2) && (GetPlayerHeldEntity( this ) != NULL) )

@@ -27,6 +27,8 @@
 #include <vgui/isurface.h>
 #include "hud_lcd.h"
 
+#include "vr/vr_system.h"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -572,6 +574,22 @@ void CHudTexture::DrawSelf( int x, int y, const Color& clr, float flApparentZ ) 
 }
 
 void CHudTexture::DrawSelf( int x, int y, int w, int h, const Color& clr, float flApparentZ ) const
+{
+	// VR: HUD textures centered on the screen (crosshair) are moved to the point the controller aims at.
+	// Their panel is only as big as the window but they are drawn into the larger eye render target,
+	// so the clip rect is widened while drawing.
+	int nSavedClip[4];
+	const bool bVRAdjusted = VR_IsActive() && VRSystem()->BeginAimedHudDraw( x, y, nSavedClip );
+
+	DrawSelfInternal( x, y, w, h, clr, flApparentZ );
+
+	if ( bVRAdjusted )
+	{
+		VRSystem()->EndAimedHudDraw( nSavedClip );
+	}
+}
+
+void CHudTexture::DrawSelfInternal( int x, int y, int w, int h, const Color& clr, float flApparentZ ) const
 {
 	if ( bRenderUsingFont )
 	{

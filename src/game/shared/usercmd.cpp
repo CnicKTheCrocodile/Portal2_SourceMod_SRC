@@ -293,6 +293,18 @@ void WriteUsercmd( bf_write *buf, const CUserCmd *to, const CUserCmd *from )
 	{
 		buf->WriteOneBit( 0 );
 	}
+
+	// VR controller pose
+	if ( to->vr_active )
+	{
+		buf->WriteOneBit( 1 );
+		buf->WriteBitVec3Coord( to->vr_controller_pos );
+		buf->WriteBitAngles( to->vr_controller_angles );
+	}
+	else
+	{
+		buf->WriteOneBit( 0 );
+	}
 #endif 
 
 #ifdef DOTA_DLL
@@ -505,6 +517,14 @@ void ReadUsercmd( bf_read *buf, CUserCmd *move, CUserCmd *from )
 	if ( buf->ReadOneBit() )
 	{
 		move->predictedPortalTeleportations = buf->ReadByte();
+	}
+
+	// VR controller pose
+	move->vr_active = buf->ReadOneBit() != 0;
+	if ( move->vr_active )
+	{
+		buf->ReadBitVec3Coord( move->vr_controller_pos );
+		buf->ReadBitAngles( move->vr_controller_angles );
 	}
 #endif 
 

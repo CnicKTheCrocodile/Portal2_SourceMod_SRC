@@ -171,6 +171,8 @@ extern void ProcessPortalTeleportations( void );
 #include "tier1/utldict.h"
 #include "keybindinglistener.h"
 
+#include "vr/vr_system.h"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -1468,6 +1470,9 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 	// This is a fullscreen element, so only lives on slot 0!!!
 	m_pHudCloseCaption = GET_FULLSCREEN_HUDELEMENT( CHudCloseCaption );
 
+	// VR (-vr on the command line)
+	VRSystem_Init( materials );
+
 	COM_TimestampedLog( "ClientDLL Init - Finish" );
 	return true;
 }
@@ -1485,6 +1490,9 @@ CEG_NOINLINE void CHLClient::PostInit()
 	IGameSystem::PostInitAllSystems();
 	COM_TimestampedLog( "IGameSystem::PostInitAllSystems - Finish" );
 
+	if ( VRSystem() )
+		VRSystem()->PostInit();
+
 	STEAMWORKS_TESTSECRETALWAYS();
 }
 
@@ -1493,6 +1501,9 @@ CEG_NOINLINE void CHLClient::PostInit()
 //-----------------------------------------------------------------------------
 CEG_NOINLINE void CHLClient::Shutdown( void )
 {
+	if ( VRSystem() )
+		VRSystem()->Shutdown();
+
 #ifdef PORTAL2
 	GameInstructor_Shutdown();
 #endif
@@ -2987,6 +2998,10 @@ void CHLClient::FrameStageNotify( ClientFrameStage_t curStage )
 		{
 			VPROF( "CHLClient::FrameStageNotify FRAME_RENDER_END" );
 			OnRenderEnd();
+
+			// VR: submit the frame to SteamVR, update the tracking and the VR input
+			if ( VR_IsActive() )
+				VRSystem()->OnClientFrameEnd();
 
 			engine->SetLocalPlayerIsResolvable( __FILE__, __LINE__, false );
 

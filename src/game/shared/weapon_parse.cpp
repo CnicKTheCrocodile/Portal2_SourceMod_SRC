@@ -10,6 +10,7 @@
 #include "filesystem.h"
 #include "utldict.h"
 #include "ammodef.h"
+#include "tier0/icommandline.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -349,6 +350,16 @@ void FileWeaponInfo_t::Parse( KeyValues *pKeyValuesData, const char *szWeaponNam
 	Q_strncpy( szPrintName, pKeyValuesData->GetString( "printname", WEAPON_PRINTNAME_MISSING ), MAX_WEAPON_STRING );
 	// View model & world model
 	Q_strncpy( szViewModel, pKeyValuesData->GetString( "viewmodel" ), MAX_WEAPON_STRING );
+
+	// VR (-vr): use the "vrmodel" view model when the script has one
+	if ( CommandLine()->CheckParm( "-vr" ) )
+	{
+		const char *pVRModel = pKeyValuesData->GetString( "vrmodel", NULL );
+		if ( pVRModel && pVRModel[0] )
+		{
+			Q_strncpy( szViewModel, pVRModel, MAX_WEAPON_STRING );
+		}
+	}
 	Q_strncpy( szWorldModel, pKeyValuesData->GetString( "playermodel" ), MAX_WEAPON_STRING );
 	Q_strncpy( szAnimationPrefix, pKeyValuesData->GetString( "anim_prefix" ), MAX_WEAPON_PREFIX );
 	iSlot = pKeyValuesData->GetInt( "bucket", 0 );

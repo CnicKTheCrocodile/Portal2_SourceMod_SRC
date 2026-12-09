@@ -91,6 +91,7 @@ extern int TrainSpeed(int iSpeed, int iMax);
 #include "portal2/portal_grabcontroller_shared.h"
 #include "portal2/player_pickup.h"
 #include "weapon_paintgun_shared.h"
+#include "vr/vr_shared.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -1823,6 +1824,12 @@ StickCameraState CPortal_Player::GetStickCameraState() const
 
 Vector CPortal_Player::Weapon_ShootPosition()
 {
+	// VR: shoot from the right controller
+	Vector vecControllerPos;
+	QAngle angControllerAim;
+	if ( VR_GetPlayerControllerPose( this, vecControllerPos, angControllerAim ) )
+		return vecControllerPos;
+
 	return EyePosition();
 }
 

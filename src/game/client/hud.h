@@ -61,6 +61,8 @@ public:
 
 	void DrawSelf( int x, int y, const Color& clr, float flApparentZ = vgui::STEREO_NOOP ) const;
 	void DrawSelf( int x, int y, int w, int h, const Color& clr, float flApparentZ = vgui::STEREO_NOOP ) const;
+	// Draws without the VR crosshair repositioning
+	void DrawSelfInternal( int x, int y, int w, int h, const Color& clr, float flApparentZ ) const;
 	void DrawSelfCropped( int x, int y, int cropx, int cropy, int cropw, int croph, Color clr, float flApparentZ = vgui::STEREO_NOOP ) const;
 	// new version to scale the texture over a finalWidth and finalHeight passed in
 	void DrawSelfCropped( int x, int y, int cropx, int cropy, int cropw, int croph, int finalWidth, int finalHeight, Color clr, float flApparentZ = vgui::STEREO_NOOP ) const;

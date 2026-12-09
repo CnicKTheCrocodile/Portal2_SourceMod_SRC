@@ -75,6 +75,8 @@
 #include "clientmode_asw.h"
 #endif
 
+#include "vr/vr_system.h"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -2696,6 +2698,15 @@ void PositionHudPanels( CUtlVector< vgui::VPANEL > &list, const CViewSetup &view
 		vgui::VPANEL root = list[ i ];
 		if ( root != 0 )
 		{
+			// VR: keep the window layout and center it in the eye render target
+			int x, y, w, h;
+			if ( VR_IsActive() && VRSystem()->GetEyeHudPanelBounds( x, y, w, h ) )
+			{
+				vgui::ipanel()->SetPos( root, x, y );
+				vgui::ipanel()->SetSize( root, w, h );
+				continue;
+			}
+
 			vgui::ipanel()->SetPos( root, view.x, view.y );
 			vgui::ipanel()->SetSize( root, view.width, view.height );
 		}

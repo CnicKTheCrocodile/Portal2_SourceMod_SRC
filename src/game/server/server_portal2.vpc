@@ -132,6 +132,14 @@ $Project "Server (Portal 2)"
 			$File	"$SRCDIR\game\shared\ugc_workshop_manager.h"
 		}
 
+		$Folder "VR"
+		{
+			$File	"vr\vr_server.cpp"
+			$File	"vr\vr_server.h"
+			$File	"$SRCDIR\game\shared\vr\vr_shared.cpp"
+			$File	"$SRCDIR\game\shared\vr\vr_shared.h"
+		}
+
 		$Folder	"Portal"
 		{
 			$File	"portal\portal_client.cpp"

@@ -18,6 +18,7 @@
 #include "keyvalues.h"
 #include "fmtstr.h"
 #include "filesystem.h"
+#include "vr/vr_system.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -271,6 +272,12 @@ void LoadingProgress::PostChildPaint()
 
 		surface()->DrawSetColor( Color( 0, 0, 0, flLerp * 255.0f ) );
 		surface()->DrawFilledRect( 0, 0, screenWide, screenTall );
+	}
+
+	// VR: show the loading screen in the headset (the game doesn't run frames while loading)
+	if ( VR_IsActive() )
+	{
+		VRSystem()->OnLoadingScreenPainted();
 	}
 }
 

@@ -41,6 +41,7 @@
 #include "c_weapon_portalgun.h"
 
 #include "cam_thirdperson.h"
+#include "vr/vr_system.h"
 
 #include "vgui_int.h"
 #include "dt_utlvector_recv.h"
@@ -1044,6 +1045,13 @@ static ConVar cl_suppress_config_system_level_changes_on_pip_transitions( "cl_su
 
 bool C_Portal_Player::CreateMove( float flInputSampleTime, CUserCmd *pCmd )
 {
+	// VR: view angles and movement come from the headset and the controllers
+	if ( VR_IsActive() && pCmd->command_number )
+	{
+		VRSystem()->CreateMove( pCmd );
+		return false;
+	}
+
 	if ( sv_enableholdrotation.GetBool() && !IsUsingVMGrab() )
 	{
 		if( m_bIsHoldingSomething && (pCmd->buttons & IN_ATTACK2) )
@@ -2043,6 +2051,9 @@ void C_Portal_Player::PlayerPortalled( C_Portal_Base2D *pEnteredPortal, float fT
 #endif
 	ACTIVE_SPLITSCREEN_PLAYER_GUARD_ENT( this );
 
+	// VR: the yaw change of the teleport is applied to the VR rotation when this function returns
+	CVRPortalledAngleWatcher vrAngleWatcher;
+
 	/*{
 		QAngle qEngineView;
 		engine->GetViewAngles( qEngineView );
@@ -2428,6 +2439,9 @@ void C_Portal_Player::PostDataUpdate( DataUpdateType_t updateType )
 
 float C_Portal_Player::GetFOV( void )
 {
+	if ( VR_IsActive() )
+		return VRSystem()->GetFOV();
+
 	//Find our FOV with offset zoom value
 	float flFOVOffset = C_BasePlayer::GetFOV();
 
@@ -3082,8 +3096,18 @@ void C_Portal_Player::SetAnimation( PLAYER_ANIM playerAnim )
 	return;
 }
 
-void C_Portal_Player::CalcViewModelView( const Vector& eyeOrigin, const QAngle& eyeAngles)
+void C_Portal_Player::CalcViewModelView( const Vector& eyeOriginIn, const QAngle& eyeAnglesIn )
 {
+	// VR: the viewmodel follows the right controller
+	Vector eyeOriginVR = eyeOriginIn;
+	QAngle eyeAnglesVR = eyeAnglesIn;
+	if ( VR_IsActive() )
+	{
+		VRSystem()->OverrideViewModelView( eyeOriginVR, eyeAnglesVR );
+	}
+	const Vector &eyeOrigin = eyeOriginVR;
+	const QAngle &eyeAngles = eyeAnglesVR;
+
 	C_Portal_Base2D *pTransformedByPortal = (m_bEyePositionIsTransformedByPortal) ? m_pNoDrawForRecursionLevelOne->m_hLinkedPortal.Get() : NULL;
 
 	bool bInvertFacing = GetOriginInterpolator().GetInterpolatedTime( GetEffectiveInterpolationCurTime( gpGlobals->curtime ) ) < m_fLatestServerTeleport;
@@ -3991,6 +4015,9 @@ void C_Portal_Player::ClientPlayerRespawn()
 // It doesn't currently support user-controllable FOV overrides though like TF2, so only using this for L4D at the moment.
 int C_Portal_Player::GetDefaultFOV( void ) const
 { 
+	if ( VR_IsActive() )
+		return (int)VRSystem()->GetFOV();
+
 	return cl_fov.GetFloat();
 }
 

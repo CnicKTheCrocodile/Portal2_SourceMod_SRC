@@ -14,7 +14,7 @@ $Configuration
 {
 	$Compiler
 	{
-		$AdditionalIncludeDirectories	".\hl2;.\hl2\elements;$SRCDIR\game\shared\hl2;$SRCDIR\game\shared\episodic;..\..\public;;$SRCDIR\game\shared\multiplayer;$SRCDIR\game\shared\portal;;.\portal;.\portal2;$BASE;$SRCDIR\public\meshutils;$SRCDIR\game\client\portal2\gameui;$SRCDIR\game\shared\portal2"
+		$AdditionalIncludeDirectories	".\hl2;.\hl2\elements;$SRCDIR\game\shared\hl2;$SRCDIR\game\shared\episodic;..\..\public;;$SRCDIR\game\shared\multiplayer;$SRCDIR\game\shared\portal;;.\portal;.\portal2;$BASE;$SRCDIR\public\meshutils;$SRCDIR\game\client\portal2\gameui;$SRCDIR\game\shared\portal2;$SRCDIR\thirdparty\openvr\include"
 		$PreprocessorDefinitions		"$BASE;PORTAL2;PORTAL;GAMEUI_EMBEDDED;GAMEUI_EXPORTS;VERSION_SAFE_STEAM_API_INTERFACES"
 		$PreprocessorDefinitions		"$BASE;USE_CEG"								[ $WIN32 && !$NO_CEG ]		
 		$ForceIncludes					"tier0\platform.h"							[ $WIN32 ||  $POSIX  ]
@@ -152,6 +152,18 @@ $Project "Client (Portal 2)"
 			$File	"$SRCDIR\game\shared\ugc_file_info_manager.h"
 			$File	"$SRCDIR\game\shared\ugc_workshop_manager.cpp"
 			$File	"$SRCDIR\game\shared\ugc_workshop_manager.h"
+		}
+
+		$Folder "VR"
+		{
+			$File	"vr\vr_d3d.cpp"
+			$File	"vr\vr_d3d.h"
+			$File	"vr\vr_system.cpp"
+			$File	"vr\vr_system.h"
+			$File	"vr\vr_win32.cpp"
+			$File	"vr\vr_win32.h"
+			$File	"$SRCDIR\game\shared\vr\vr_shared.cpp"
+			$File	"$SRCDIR\game\shared\vr\vr_shared.h"
 		}
 
 		$Folder	"Portal"
@@ -761,6 +773,7 @@ $Project "Client (Portal 2)"
 		$Lib 	"$LIBCOMMON\jpeglib"				[ $WIN32 ||  $POSIX  ]
 		$Lib 	"$LIBPUBLIC\vpklib"					[ $WIN32 ||  $POSIX  ]
 		$Lib	"$LIBCOMMON\blobulator"
+		$Lib	"$SRCDIR\thirdparty\openvr\lib\win32\openvr_api"	[ $WIN32 ]
 		$Lib	"$LIBCOMMON\fileextd"				[ $WIN32 && !$NO_CEG ]
 
 		// The PuzzleMaker is loaded as a DLL during development (on WIN32), but for public builds it is linked as a static LIB:

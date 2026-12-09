@@ -24,6 +24,8 @@
 
 #include "c_weapon_paintgun.h"
 
+#include "vr/vr_system.h"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -369,6 +371,10 @@ void CHUDQuickInfo::DrawCrosshair( Color color, float flApparentZ )
 	int	xCenter	= ScreenWidth() / 2;
 	int	yCenter = ScreenHeight() / 2;
 
+	// VR: draw the dots at the point the controller aims at
+	int nSavedClip[4];
+	const bool bVRAimed = VR_IsActive() && VRSystem()->BeginAimedHudDraw( xCenter, yCenter, nSavedClip );
+
 	surface()->DrawSetApparentDepth( flApparentZ );
 	surface()->DrawSetColor( color );
 	surface()->DrawFilledRect( xCenter, yCenter, xCenter + 1, yCenter + 1 );
@@ -377,6 +383,11 @@ void CHUDQuickInfo::DrawCrosshair( Color color, float flApparentZ )
 	surface()->DrawFilledRect( xCenter, yCenter + m_nCursorRadius, xCenter + 1, yCenter + m_nCursorRadius + 1 );
 	surface()->DrawFilledRect( xCenter, yCenter - m_nCursorRadius, xCenter + 1, yCenter - m_nCursorRadius + 1 );
 	surface()->DrawClearApparentDepth();
+
+	if ( bVRAimed )
+	{
+		VRSystem()->EndAimedHudDraw( nSavedClip );
+	}
 #endif
 }
 

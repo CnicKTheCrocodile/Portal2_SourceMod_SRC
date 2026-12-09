@@ -66,6 +66,8 @@
 #endif
 
 	
+#include "vr/vr_system.h"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 		  
@@ -1059,7 +1061,15 @@ void CViewRender::Render( vrect_t *rect )
 			{
 				CViewSetup hudViewSetup;
 				VGui_GetHudBounds( hh, hudViewSetup.x, hudViewSetup.y, hudViewSetup.width, hudViewSetup.height );
-				RenderView( view, hudViewSetup, nClearFlags, flags );
+				if ( VR_IsActive() )
+				{
+					// Renders both eyes into the VR render targets
+					VRSystem()->RenderStereo( this, view, hudViewSetup, nClearFlags, flags );
+				}
+				else
+				{
+					RenderView( view, hudViewSetup, nClearFlags, flags );
+				}
 			}
 
 			GetClientMode()->PostRender();

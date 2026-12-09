@@ -25,6 +25,8 @@
 #include "fmtstr.h"
 #include "ivieweffects.h"
 
+#include "vr/vr_system.h"
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -430,6 +432,9 @@ int	ClientModePortalNormal::HudElementKeyInput( int down, ButtonCode_t keynum, c
 // FIXME: Use this method for all games?  Are there other features that we need to support to use this?
 float ClientModePortalNormal::GetViewModelFOV( void )
 {
+	if ( VR_IsActive() )
+		return VRSystem()->GetFOV();
+
 	return cl_viewmodelfov.GetFloat();
 }
 

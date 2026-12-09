@@ -11,6 +11,7 @@
 #include "player_pickup.h"
 #include "vphysics/friction.h"
 #include "collisionutils.h"
+#include "vr/vr_shared.h"
 
 #if defined ( CLIENT_DLL )
 #include "c_portal_player.h"
@@ -208,7 +209,7 @@ void CGrabController::RotateObject( CBasePlayer *pPlayer, float fRotAboutUp, flo
 	if ( !m_bHasPreferredCarryAngles )
 	{
 		Vector right, up;
-		QAngle playerAngles = pPlayer->EyeAngles();		
+		QAngle playerAngles = VR_GetPlayerAimAngles( pPlayer );		
 		AngleVectors( playerAngles, NULL, &right, &up );
 
 		if( bUseWorldUpInsteadOfPlayerUp )
@@ -442,7 +443,7 @@ float CGrabController::ComputeError()
 	if ( pPortalPlayer->IsHeldObjectOnOppositeSideOfPortal() )
 	{
 		Vector forward, right, up;
-		QAngle playerAngles = pPortalPlayer->EyeAngles();
+		QAngle playerAngles = VR_GetPlayerAimAngles( pPortalPlayer );
 
 		float pitch = AngleDistance(playerAngles.x,0);
 		playerAngles.x = clamp( pitch, -75, 75 );
@@ -1565,7 +1566,7 @@ bool CGrabController::UpdateObject( CBasePlayer *pPlayer, float flError, bool bI
 #endif 
 
 	Vector forward, right, up;
-	QAngle playerAngles = pPlayer->EyeAngles();
+	QAngle playerAngles = VR_GetPlayerAimAngles( pPlayer );
 
 	float pitch = AngleDistance(playerAngles.x,0);
 	if( !m_bAllowObjectOverhead )
@@ -2798,7 +2799,7 @@ bool CGrabController::UpdateObjectVM( CBasePlayer *pPlayer, float flError )
 	}
 #endif 
 
-	QAngle playerAngles = pPlayer->EyeAngles();
+	QAngle playerAngles = VR_GetPlayerAimAngles( pPlayer );
 	Vector forward, right, up;
 	AngleVectors( playerAngles, &forward, &right, &up );
 	Vector start = pPlayer->Weapon_ShootPosition();
@@ -2873,7 +2874,7 @@ bool CGrabController::UpdateObjectVM( CBasePlayer *pPlayer, float flError )
 	QAngle angles = TransformAnglesFromPlayerSpace( m_attachedAnglesPlayerSpace, pPlayer );
 
 	matrix3x4_t eyeMatrix;
-	AngleMatrix( pPlayer->EyeAngles(), eyeMatrix );
+	AngleMatrix( VR_GetPlayerAimAngles( pPlayer ), eyeMatrix );
 	
 	// If it has a preferred orientation, update to ensure we're still oriented correctly.
 	Pickup_GetPreferredCarryAngles( pEnt, pPlayer, eyeMatrix, angles ); 
