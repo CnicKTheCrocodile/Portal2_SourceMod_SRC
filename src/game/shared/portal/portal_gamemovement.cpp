@@ -240,6 +240,14 @@ static inline CBaseEntity *TranslateGroundEntity( CBaseEntity *pGroundEntity )
 	return pGroundEntity;
 }
 
+//-----------------------------------------------------------------------------
+// Players in a tractor beam always stay standing
+//-----------------------------------------------------------------------------
+static bool TBeamNoCrouch( CPortal_Player *pPortalPlayer )
+{
+	return ( pPortalPlayer && pPortalPlayer->GetTractorBeam() != NULL );
+}
+
 //should force player to crouch for this transition
 bool ShouldPortalTransitionCrouch( const CPortal_Base2D *pEnterPortal )
 {
@@ -4887,6 +4895,25 @@ bool CPortalGameMovement::CanUnDuckJump( trace_t &trace )
 //-----------------------------------------------------------------------------
 void CPortalGameMovement::Duck()
 {
+	// In a tractor beam the player always stays standing: ignore the crouch button and stand
+	// back up right away if the player entered the beam crouched
+	if ( TBeamNoCrouch( GetPortalPlayer() ) )
+	{
+		mv->m_nButtons &= ~IN_DUCK;
+		mv->m_nOldButtons &= ~IN_DUCK;
+		player->m_Local.m_nDuckJumpTimeMsecs = 0;
+		player->m_Local.m_nJumpTimeMsecs = 0;
+
+		if ( ( player->GetFlags() & FL_DUCKING ) || player->m_Local.m_bDucked || player->m_Local.m_bDucking )
+		{
+			if ( CanUnduck() )
+			{
+				FinishUnDuck();
+			}
+		}
+		return;
+	}
+
 	int buttonsChanged	= ( mv->m_nOldButtons ^ mv->m_nButtons );	// These buttons have changed this frame
 	int buttonsPressed	=  buttonsChanged & mv->m_nButtons;			// The changed ones still down are "pressed"
 	int buttonsReleased	=  buttonsChanged & mv->m_nOldButtons;		// The changed ones which were previously down are "released"
