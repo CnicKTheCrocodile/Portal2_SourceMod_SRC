@@ -98,3 +98,40 @@ void VR_SendMouseWheel( float flDelta )
 	input.mi.mouseData = (DWORD)(int)( flDelta * WHEEL_DELTA );
 	SendInput( 1, &input, sizeof( INPUT ) );
 }
+
+//-----------------------------------------------------------------------------
+// openvr_api.dll is delay loaded so client.dll starts without it. Load it here first:
+// the delay load helper then finds the module already loaded by name.
+//-----------------------------------------------------------------------------
+bool VR_LoadOpenVR()
+{
+	if ( GetModuleHandleA( "openvr_api.dll" ) )
+		return true;
+
+	// next to client.dll (mod bin folder)
+	HMODULE hClient = NULL;
+	if ( GetModuleHandleExA( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+		(LPCSTR)&VR_LoadOpenVR, &hClient ) )
+	{
+		char szPath[MAX_PATH];
+		DWORD nLen = GetModuleFileNameA( hClient, szPath, MAX_PATH );
+		if ( nLen > 0 && nLen < MAX_PATH )
+		{
+			char *pSlash = strrchr( szPath, '\\' );
+			if ( pSlash && ( pSlash - szPath ) + 16 < MAX_PATH )
+			{
+				strcpy( pSlash + 1, "openvr_api.dll" );
+				if ( LoadLibraryExA( szPath, NULL, LOAD_WITH_ALTERED_SEARCH_PATH ) )
+					return true;
+			}
+		}
+	}
+
+	// default search path (game bin folder, system, PATH)
+	return LoadLibraryA( "openvr_api.dll" ) != NULL;
+}
+
+void VR_ShowErrorMessage( const wchar_t *pTitle, const wchar_t *pText )
+{
+	MessageBoxW( NULL, pText, pTitle, MB_OK | MB_ICONERROR | MB_TOPMOST );
+}

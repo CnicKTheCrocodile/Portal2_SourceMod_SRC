@@ -255,6 +255,20 @@ bool CVRSystem::Init( IMaterialSystem *pMaterialSystem )
 	if ( !CommandLine()->FindParm( "-insecure" ) )
 		CommandLine()->AppendParm( "-insecure", NULL );
 
+	// openvr_api.dll is delay loaded (client.dll runs without it): check it is there
+	// before the first OpenVR call
+	if ( !VR_LoadOpenVR() )
+	{
+		Warning( "VR: openvr_api.dll not found, VR disabled.\n" );
+
+		// Windows message box, shown outside the game
+		VR_ShowErrorMessage( L"VR",
+			L"openvr_api.dll is missing.\n\n"
+			L"Install openvr_api.dll (32-bit) in the mod bin folder to play in VR with -vr.\n"
+			L"The game will start without VR." );
+		return false;
+	}
+
 	vr::EVRInitError error = vr::VRInitError_None;
 	m_pSystem = vr::VR_Init( &error, vr::VRApplication_Scene );
 	if ( error != vr::VRInitError_None || !m_pSystem )

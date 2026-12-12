@@ -36,4 +36,11 @@ void VR_SendKey( VRKey_t key );
 void VR_SendMouseButton( bool bDown );
 void VR_SendMouseWheel( float flDelta );
 
+// openvr_api.dll is delay loaded: loads it (next to client.dll, then the default search path)
+// before any OpenVR call, returns false when it is missing
+bool VR_LoadOpenVR();
+
+// Modal error message box (UTF-16 text)
+void VR_ShowErrorMessage( const wchar_t *pTitle, const wchar_t *pText );
+
 #endif // VR_WIN32_H
